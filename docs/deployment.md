@@ -36,6 +36,19 @@ Any container platform works (Render, Fly.io, ECS, Kubernetes, Cloud Run for the
 The Next.js reference site (`examples/nextjs-site`) deploys to Vercel or any Node host
 with `GCMS_URL`, `GCMS_DELIVERY_KEY` and `GCMS_WEBHOOK_SECRET` set.
 
+## CI/CD
+
+- **CI** (`.github/workflows/ci.yml`): every push and pull request runs the
+  acceptance suite on PostgreSQL and MySQL, the connector unit tests, and the
+  Next.js and WordPress end-to-end tests.
+- **CD** (`.github/workflows/cd.yml`): after CI passes on `main`, the `cms` and
+  `worker` images are built and pushed to GitHub Container Registry as
+  `ghcr.io/<owner>/global-cms-cms` and `-worker`, tagged `latest` and `sha-<commit>`.
+  It can also be started by hand (Actions → CD → Run workflow).
+- **Automatic deploy:** add repository secrets `CMS_DEPLOY_HOOK_URL` and/or
+  `WORKER_DEPLOY_HOOK_URL` (for example Render deploy hooks) and CD calls them
+  after the images are published. Without them, CD stops after publishing.
+
 ## Observability
 
 - **Metrics:** CMS `GET /metrics` (Prometheus text format) with
