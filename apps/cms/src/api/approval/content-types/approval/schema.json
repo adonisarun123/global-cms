@@ -1,0 +1,61 @@
+{
+  "kind": "collectionType",
+  "collectionName": "gcms_approvals",
+  "info": {
+    "singularName": "approval",
+    "pluralName": "approvals",
+    "displayName": "Approval",
+    "description": "Review of one exact draft revision. Editing the draft after approval makes the approval stale."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": false
+    }
+  },
+  "attributes": {
+    "contentUid": {
+      "type": "string",
+      "required": true
+    },
+    "contentDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "contentLocale": {
+      "type": "string",
+      "required": true
+    },
+    "revision": {
+      "type": "string",
+      "required": true
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "stale",
+        "used"
+      ],
+      "default": "pending",
+      "required": true
+    },
+    "requiredApprovals": {
+      "type": "integer",
+      "default": 1
+    },
+    "requestedById": {
+      "type": "integer"
+    },
+    "requestNote": {
+      "type": "text"
+    },
+    "decisions": {
+      "type": "json"
+    }
+  }
+}

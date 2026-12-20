@@ -9,7 +9,7 @@ on both database profiles unless stated otherwise.
 | Capability | Status | Evidence |
 | --- | --- | --- |
 | Strapi 5 content core (organizations, sites, destinations, pages, articles, SEO component, i18n) | Built, verified | `apps/cms/src/api/*`, acceptance suite |
-| MySQL 8.4 and PostgreSQL 17 profiles from one build | Verified | `npm run test:acceptance:{postgres,mysql}`, 20/20 each (15 publishing + 5 import) |
+| MySQL 8.4 and PostgreSQL 17 profiles from one build | Verified | `npm run test:acceptance:{postgres,mysql}`, 26/26 each (publishing, import, outage drill, review and rollback) |
 | Site registry with per-site delivery and preview keys (hashed, rotatable) | Verified | EXT-05, EXT-06, EXT-16 |
 | Delivery API with stable contract, draft isolation, locale handling, ETag, bounded caching | Verified | EXT-01/02, EXT-06, EXT-20 |
 | Slug normalization and per-site/locale uniqueness | Verified | EXT-20 |
@@ -45,7 +45,7 @@ same publication. All decisions now use locking reads.
 | --- | --- | --- |
 | `GET /api/platform/health`: queue depth, publication states, items needing action, oldest pending age, unhealthy destinations | Verified | acceptance "operational diagnostics" |
 | Worker crash, destination outage, obsolete replay, stale callbacks | Verified | EXT-08, EXT-09, EXT-21 |
-| Redis outage drill (intents stay durable, dispatch resumes) | Designed (dispatch failure leaves `dispatchedAt` unset), **not drilled** | — |
+| Redis outage drill: publish still accepted, intent stays durable, health reports outage, delivery resumes exactly once | Verified (found and fixed a request hang: queue calls are now time-bounded) | `tests/acceptance/outage.test.mjs` |
 
 ## Phase 3: Existing CMS publishing (WordPress)
 
@@ -59,8 +59,7 @@ same publication. All decisions now use locking reads.
 | Foreign post with the same slug is never taken over | Unit-tested | `packages/connectors` tests |
 | Not supported (declared in capabilities): SEO-plugin fields, media, page builders, custom meta, multilingual WordPress | — | `wordpress.capabilities()` |
 
-The WordPress e2e needs a disposable WordPress (`npm run wordpress:up`) and is
-not yet part of CI.
+The WordPress e2e runs in CI against a disposable WordPress on both engines.
 
 ## Phase 5: Read-only external database import
 
@@ -78,13 +77,22 @@ not yet part of CI.
 | Scheduled/recurring imports, incremental (changed-since) reads, CDC | Not built (runs are triggered via API) | — |
 | Import into custom content types beyond page/article | Not built | — |
 
+## Review, approval and rollback
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| Per-site "require approval" with 1–5 approvals | Verified | `tests/acceptance/review.test.mjs` |
+| Approval bound to the exact draft revision; editing afterwards invalidates it | Verified | same |
+| Four-eyes: requester cannot approve; one decision per person; dedicated "Approve content" admin permission | Verified | same |
+| Publish gate enforced in the real admin publish action (content manager) | Verified | same |
+| Revision history of every published version; rollback republishes it as a new delivery generation to all destinations | Verified (Next.js-style destination reached verified live) | same |
+| Rollback to a previously approved revision needs no new approval | Verified | same |
+| Admin "Publishing" side panel: per-destination state, retry, request review / approve / reject, version list with roll back | Built; checked manually in the browser | `apps/cms/src/admin/components/PublishingPanel.tsx` |
+| Admin API (`/gcms/...`) scoped to the user's organizations | Verified | same |
+
 ## Remaining / not built yet
 
-- Review workflows beyond "publish = approve" (multi-step approval).
-- Rollback to a selected earlier revision (as a new delivery).
 - Media transfer to destinations; WordPress SEO-plugin fields; page-builder formats.
-- Admin UI panel showing per-destination publication status on the edit screen
-  (statuses are visible in the Publication collection and via the management API).
 - Shared multi-tenant hosting isolation beyond per-organization admin conditions;
   the recommended baseline is one deployment/database per customer.
 - Managed secret store providers (Vault, AWS Secrets Manager); only `env:` today.

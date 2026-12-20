@@ -2,6 +2,7 @@ import { errors } from '@strapi/utils';
 import { PUBLISHABLE } from './constants';
 import { normalizeSlug } from './serialize';
 import { syncDocument } from './publishing';
+import { assertPublishAllowed, recordPublished } from './review';
 
 const s = () => (globalThis as any).strapi as any;
 
@@ -21,7 +22,22 @@ export function registerDocumentMiddleware(strapi: any) {
       await assertUniqueSlug(uid, params);
     }
 
+    if (action === 'publish' && params?.documentId) {
+      await assertPublishAllowed(uid, params.documentId, params.locale);
+    }
+
     const result = await next();
+
+    if (action === 'publish') {
+      const documentId = params?.documentId ?? result?.documentId;
+      if (documentId) {
+        try {
+          await recordPublished(uid, documentId);
+        } catch (err: any) {
+          strapi.log.warn(`[review] could not record published revision for ${documentId}: ${err?.message}`);
+        }
+      }
+    }
 
     if (['publish', 'unpublish', 'delete', 'discardDraft'].includes(action)) {
       const documentId = params?.documentId ?? result?.documentId;

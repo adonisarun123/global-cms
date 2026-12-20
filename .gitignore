@@ -14,3 +14,4 @@ apps/cms/public/uploads/*
 !apps/cms/public/uploads/.gitkeep
 apps/cms/types/generated/
 .wordpress.local.env
+.admin.local.env

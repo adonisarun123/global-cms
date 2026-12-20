@@ -53,6 +53,16 @@
     "keysRotatedAt": {
       "type": "datetime",
       "configurable": false
+    },
+    "requireApproval": {
+      "type": "boolean",
+      "default": false
+    },
+    "approvalsRequired": {
+      "type": "integer",
+      "default": 1,
+      "min": 1,
+      "max": 5
     }
   }
 }

@@ -1,0 +1,50 @@
+{
+  "kind": "collectionType",
+  "collectionName": "gcms_content_revisions",
+  "info": {
+    "singularName": "content-revision",
+    "pluralName": "content-revisions",
+    "displayName": "Content revision",
+    "description": "Every approved and published version of a page or article. Rollback republishes one of these."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": false
+    }
+  },
+  "attributes": {
+    "recordKey": {
+      "type": "string",
+      "required": true,
+      "unique": true
+    },
+    "contentUid": {
+      "type": "string",
+      "required": true
+    },
+    "contentDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "contentLocale": {
+      "type": "string",
+      "required": true
+    },
+    "revision": {
+      "type": "string",
+      "required": true
+    },
+    "snapshot": {
+      "type": "json"
+    },
+    "publishedById": {
+      "type": "integer"
+    },
+    "rolledBackFrom": {
+      "type": "string"
+    }
+  }
+}

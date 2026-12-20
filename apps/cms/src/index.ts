@@ -2,6 +2,7 @@ import { defineApp } from '@strapi/strapi';
 import { registerDocumentMiddleware } from './platform/middleware';
 import { ensureIndexes, tick } from './platform/publishing';
 import { closeQueue } from './platform/queue';
+import { registerAdminRoutes, registerApproveAction } from './platform/admin-routes';
 
 let timer: NodeJS.Timeout | null = null;
 
@@ -42,12 +43,14 @@ async function registerConditions(strapi: any) {
 }
 
 export default defineApp({
-  register({ strapi }) {
+  async register({ strapi }) {
     const client = strapi.config.get('database.connection.client');
     if (!['mysql', 'postgres'].includes(String(client))) {
       throw new Error(`Global CMS supports MySQL and PostgreSQL only (DATABASE_CLIENT=${client}).`);
     }
     registerDocumentMiddleware(strapi);
+    registerAdminRoutes(strapi);
+    await registerApproveAction(strapi);
   },
 
   async bootstrap({ strapi }) {

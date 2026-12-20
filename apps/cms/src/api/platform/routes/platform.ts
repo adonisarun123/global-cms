@@ -18,6 +18,8 @@ export default {
     route('POST', '/sites/:id/rotate-keys', 'rotateKeys'),
     route('GET', '/content/:type/:id/publications', 'publications'),
     route('POST', '/content/:type/:id/sync', 'sync'),
+    route('GET', '/content/:type/:id/revisions', 'revisions'),
+    route('POST', '/content/:type/:id/rollback', 'rollback'),
     route('POST', '/publications/:id/retry', 'retry'),
     route('GET', '/destinations/:id/capabilities', 'capabilities'),
     route('POST', '/destinations/:id/test', 'testDestination'),

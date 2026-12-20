@@ -2,6 +2,7 @@ import { getConnector, resolveSecret } from '@gcms/connectors';
 import { SITE_UID, DEST_UID } from '../../../platform/constants';
 import { generateKey, hashKey } from '../../../platform/keys';
 import { requestRun } from '../../../platform/imports';
+import { listRevisions, rollback } from '../../../platform/review';
 import { statusForDocument, retry, syncDocument, diagnostics } from '../../../platform/publishing';
 
 const s = () => (globalThis as any).strapi as any;
@@ -40,6 +41,22 @@ export default {
     const uid = TYPES[ctx.params.type];
     if (!uid) return ctx.badRequest('type must be page or article');
     ctx.body = { data: await statusForDocument(uid, ctx.params.id) };
+  },
+  async revisions(ctx: any) {
+    const uid = TYPES[ctx.params.type];
+    if (!uid) return ctx.badRequest('type must be page or article');
+    ctx.body = { data: await listRevisions(uid, ctx.params.id, String(ctx.query.locale ?? 'en')) };
+  },
+  async rollback(ctx: any) {
+    const uid = TYPES[ctx.params.type];
+    if (!uid) return ctx.badRequest('type must be page or article');
+    const b = ctx.request.body ?? {};
+    try {
+      ctx.body = { data: await rollback(uid, ctx.params.id, String(b.locale ?? 'en'), String(b.revision ?? '')) };
+    } catch (e: any) {
+      ctx.status = e?.name === 'NotFoundError' ? 404 : 409;
+      ctx.body = { error: { status: ctx.status, name: e?.name, message: e?.message } };
+    }
   },
   async sync(ctx: any) {
     const uid = TYPES[ctx.params.type];
