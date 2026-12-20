@@ -5,6 +5,7 @@ import { closeQueue } from './platform/queue';
 import { scheduleDueImports } from './platform/imports';
 import { dispatchWritebacks } from './platform/writeback';
 import { registerAdminRoutes, registerApproveAction } from './platform/admin-routes';
+import { registerMetrics } from './platform/metrics';
 
 let timer: NodeJS.Timeout | null = null;
 
@@ -52,6 +53,7 @@ export default defineApp({
     }
     registerDocumentMiddleware(strapi);
     registerAdminRoutes(strapi);
+    registerMetrics(strapi);
     await registerApproveAction(strapi);
   },
 

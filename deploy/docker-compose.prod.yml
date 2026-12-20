@@ -1,0 +1,77 @@
+# Example single-host production stack. Pick ONE database engine per
+# installation (PostgreSQL shown; swap for the mysql service below).
+#   cp deploy/.env.example deploy/.env   # then fill in every secret
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+# Put a TLS-terminating proxy (Caddy, nginx, a cloud load balancer) in front of
+# the cms service; do not expose the database, Redis or the worker port publicly.
+name: global-cms
+
+services:
+  cms:
+    build: { context: .., target: cms }
+    image: global-cms/cms:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_HOST: postgres
+      REDIS_URL: redis://redis:6379
+      HOST: 0.0.0.0
+      PORT: "1337"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["127.0.0.1:1337:1337"]
+    volumes: [uploads:/app/apps/cms/public/uploads]
+
+  worker:
+    build: { context: .., target: worker }
+    image: global-cms/worker:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      CMS_URL: http://cms:1337
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      cms: { condition: service_healthy }
+    # Scale horizontally: docker compose ... up -d --scale worker=3
+    expose: ["9464"]
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DATABASE_USERNAME}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: ${DATABASE_NAME}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME}"]
+      interval: 5s
+      retries: 30
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  # mysql:
+  #   image: mysql:8.4
+  #   restart: unless-stopped
+  #   command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+  #   environment:
+  #     MYSQL_DATABASE: ${DATABASE_NAME}
+  #     MYSQL_USER: ${DATABASE_USERNAME}
+  #     MYSQL_PASSWORD: ${DATABASE_PASSWORD}
+  #     MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+  #   volumes: [mysqldata:/var/lib/mysql]
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    # AOF persistence and no eviction: queued jobs must never be silently dropped.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 30
+    volumes: [redisdata:/data]
+
+volumes:
+  uploads:
+  pgdata:
+  redisdata:

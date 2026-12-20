@@ -121,10 +121,22 @@ The WordPress e2e runs in CI against a disposable WordPress on both engines.
 | Admin "Publishing" side panel: per-destination state, retry, request review / approve / reject, version list with roll back | Built; checked manually in the browser | `apps/cms/src/admin/components/PublishingPanel.tsx` |
 | Admin API (`/gcms/...`) scoped to the user's organizations | Verified | same |
 
+## Deployment and observability
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| Production images for CMS and worker (multi-stage `Dockerfile`, non-root, health checks) | Built; both containers started against local PostgreSQL and Redis and reported healthy (admin 200, metrics, worker queue up) | `Dockerfile` |
+| Example production stack (CMS, worker, PostgreSQL or MySQL, Redis with AOF/noeviction) | Written | `deploy/docker-compose.prod.yml`, `deploy/.env.example` |
+| CMS Prometheus metrics: publication/approval/write-back/import state, queue, unhealthy destinations, request counts and latency | Verified (token required, disabled by default) | `tests/acceptance/run.test.mjs` |
+| Worker health and metrics endpoint (job counts and durations) | Verified | same, plus a direct check |
+| Alert rules | Written | `deploy/prometheus/alerts.yml` |
+| Deployment guide | Written | `docs/deployment.md` |
+
 ## Remaining / not built yet
 
 - Images inside rich text bodies, galleries; WordPress SEO-plugin fields; page-builder formats.
 - Shared multi-tenant hosting isolation beyond per-organization admin conditions;
   the recommended baseline is one deployment/database per customer.
 - A dedicated admin screen for data sources and write-back conflicts (today: the Data source / Write-back collections in the admin plus the management API).
-- Production hosting configuration (Render/Vercel), observability (Sentry, metrics).
+- Error tracking (Sentry) is documented but not bundled.
+- Deployment to a specific cloud account (images and compose stack are ready; see `docs/deployment.md`).

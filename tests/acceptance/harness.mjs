@@ -143,10 +143,11 @@ export async function startPlatform({ redisUrl, workerToken, extraEnv = {}, engi
   const cmsUrl = `http://127.0.0.1:${app.server.httpServer.address().port}`;
   process.env.GCMS_MEDIA_BASE_URL = cmsUrl;
 
-  const { startWorker } = require(path.join(root, 'apps/worker/dist/index.js'));
+  const { startWorker, WorkerMetrics } = require(path.join(root, 'apps/worker/dist/index.js'));
   const logs = [];
-  const newWorker = () => startWorker({ redisUrl, cmsUrl, workerToken, concurrency: 4, log: (msg, meta) => logs.push({ msg, ...meta }) });
-  return { strapi: app, cmsUrl, worker: newWorker(), newWorker, workerLogs: logs };
+  const workerMetrics = new WorkerMetrics();
+  const newWorker = () => startWorker({ redisUrl, cmsUrl, workerToken, concurrency: 4, metrics: workerMetrics, log: (msg, meta) => logs.push({ msg, ...meta }) });
+  return { strapi: app, cmsUrl, worker: newWorker(), newWorker, workerLogs: logs, workerMetrics };
 }
 
 export async function waitFor(fn, { timeout = 20000, interval = 150, label = 'condition' } = {}) {

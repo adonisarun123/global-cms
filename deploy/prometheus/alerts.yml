@@ -1,0 +1,65 @@
+# Example Prometheus alerting rules for Global CMS.
+# Scrape config (CMS and each worker):
+#   - job_name: gcms-cms
+#     authorization: { credentials: <GCMS_METRICS_TOKEN> }
+#     static_configs: [{ targets: ['cms:1337'] }]
+#   - job_name: gcms-worker
+#     authorization: { credentials: <WORKER_METRICS_TOKEN> }
+#     static_configs: [{ targets: ['worker:9464'] }]
+groups:
+  - name: global-cms
+    rules:
+      - alert: GcmsQueueDown
+        expr: gcms_queue_up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: CMS cannot reach the job queue (Redis); publications wait in the outbox and resume when it is back.
+      - alert: GcmsNoWorker
+        expr: absent(up{job="gcms-worker"} == 1)
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: No connector worker is running; nothing is being delivered.
+      - alert: GcmsPublicationsStuck
+        expr: gcms_publication_oldest_pending_seconds > 900
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: A publication has been waiting more than 15 minutes for delivery.
+      - alert: GcmsPublicationsNeedAction
+        expr: gcms_publications_needs_action > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Publications failed or could not be verified; an editor or operator must retry or fix the destination.
+      - alert: GcmsDestinationUnhealthy
+        expr: gcms_destinations_unhealthy > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: One or more destinations failed their last health check.
+      - alert: GcmsWritebackConflicts
+        expr: gcms_writebacks{state=~"conflict|failed"} > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Controlled write-backs need a person to resolve a conflict or failure.
+      - alert: GcmsImportFailing
+        expr: gcms_data_sources{state=~"failed|paused_schema_change"} > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: A data-source import failed or paused because the source schema changed.
+      - alert: GcmsDeliveryApiErrors
+        expr: sum(rate(gcms_http_requests_total{group="delivery",status="5xx"}[5m])) > 0.1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: The delivery API is returning server errors.
+      - alert: GcmsDeliveryApiSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(gcms_http_request_duration_seconds_bucket{group="delivery"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Delivery API p95 latency is above one second.

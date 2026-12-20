@@ -395,3 +395,29 @@ test(`[${ENGINE}] operational diagnostics report queue and publication health`, 
   assert.ok(r.body.data.needsAction >= 1, 'failed publications are counted as needing action');
   assert.ok([401, 403].includes((await fetch(`${P.cmsUrl}/api/platform/health`)).status));
 });
+
+test(`[${ENGINE}] Prometheus metrics: token-protected, state gauges and request counters`, async () => {
+  delete process.env.GCMS_METRICS_TOKEN;
+  assert.equal((await fetch(`${P.cmsUrl}/metrics`)).status, 404, 'disabled unless a token is configured');
+  process.env.GCMS_METRICS_TOKEN = 'metrics-token-for-tests';
+  assert.equal((await fetch(`${P.cmsUrl}/metrics`)).status, 401);
+  assert.equal((await fetch(`${P.cmsUrl}/metrics`, { headers: { authorization: 'Bearer wrong' } })).status, 401);
+  const res = await fetch(`${P.cmsUrl}/metrics`, { headers: { authorization: 'Bearer metrics-token-for-tests' } });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /text\/plain/);
+  const text = await res.text();
+  const value = (re) => Number(text.match(re)?.[1]);
+  assert.ok(value(/^gcms_publications\{state="verified_live"\} (\d+)$/m) >= 1, text);
+  assert.ok(value(/^gcms_publications_needs_action (\d+)$/m) >= 1);
+  assert.equal(value(/^gcms_queue_up (\d)$/m), 1);
+  assert.match(text, /^gcms_publications\{state="withdrawn"\} \d+$/m);
+  assert.ok(value(/^gcms_http_requests_total\{group="delivery",status="2xx"\} (\d+)$/m) >= 1);
+  assert.ok(value(/^gcms_http_requests_total\{group="delivery",status="4xx"\} (\d+)$/m) >= 1);
+  assert.match(text, /^gcms_http_request_duration_seconds_count\{group="platform"\} \d+$/m);
+  delete process.env.GCMS_METRICS_TOKEN;
+
+  // Worker side: counters for the jobs this worker ran.
+  const w = P.workerMetrics.render();
+  assert.match(w, /^gcms_worker_jobs_total\{job="deliver",outcome="[a-z_]+"\} \d+$/m);
+  assert.match(w, /^gcms_worker_job_duration_seconds_count\{job="deliver"\} \d+$/m);
+});

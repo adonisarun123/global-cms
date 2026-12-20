@@ -113,3 +113,8 @@ npm run test:acceptance:mysql        # same scenarios on MySQL
 CI (`.github/workflows/ci.yml`) runs the same suite against both engines.
 
 See [`docs/STATUS.md`](docs/STATUS.md) for what is built, what is verified, and what remains.
+
+## Deploying and operating
+
+- `docs/deployment.md`: Docker images, production compose stack, metrics and alerts.
+- `docs/operations.md`: backups, restore, MySQL <-> PostgreSQL migration.
