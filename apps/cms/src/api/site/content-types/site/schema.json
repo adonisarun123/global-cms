@@ -1,0 +1,58 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sites",
+  "info": {
+    "singularName": "site",
+    "pluralName": "sites",
+    "displayName": "Site",
+    "description": "A website registered with the platform. The website keeps its own hosting and database."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "siteKey": {
+      "type": "uid",
+      "targetField": "name",
+      "required": true
+    },
+    "organization": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::organization.organization",
+      "inversedBy": "sites"
+    },
+    "baseUrl": {
+      "type": "string"
+    },
+    "defaultLocale": {
+      "type": "string",
+      "default": "en"
+    },
+    "destinations": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::destination.destination",
+      "mappedBy": "site"
+    },
+    "deliveryKeyHash": {
+      "type": "string",
+      "private": true,
+      "configurable": false
+    },
+    "previewKeyHash": {
+      "type": "string",
+      "private": true,
+      "configurable": false
+    },
+    "keysRotatedAt": {
+      "type": "datetime",
+      "configurable": false
+    }
+  }
+}

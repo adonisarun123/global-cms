@@ -1,0 +1,74 @@
+{
+  "kind": "collectionType",
+  "collectionName": "gcms_delivery_links",
+  "info": {
+    "singularName": "delivery-link",
+    "pluralName": "delivery-links",
+    "displayName": "Delivery link",
+    "description": "Mapping between a platform document/locale and its record at one destination; holds the publication generation counter"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "linkKey": {
+      "type": "string",
+      "required": true,
+      "unique": true
+    },
+    "contentUid": {
+      "type": "string",
+      "required": true
+    },
+    "contentDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "contentLocale": {
+      "type": "string"
+    },
+    "siteDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "destinationDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "latestGeneration": {
+      "type": "integer",
+      "default": 0
+    },
+    "lastAckGeneration": {
+      "type": "integer",
+      "default": 0
+    },
+    "lastAckRevision": {
+      "type": "string"
+    },
+    "lastAckOperation": {
+      "type": "string"
+    },
+    "externalId": {
+      "type": "string"
+    },
+    "externalUrl": {
+      "type": "string"
+    },
+    "mappingVersion": {
+      "type": "integer",
+      "default": 1
+    },
+    "externalVersion": {
+      "type": "string"
+    }
+  }
+}

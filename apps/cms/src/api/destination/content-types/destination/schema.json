@@ -1,0 +1,65 @@
+{
+  "kind": "collectionType",
+  "collectionName": "destinations",
+  "info": {
+    "singularName": "destination",
+    "pluralName": "destinations",
+    "displayName": "Destination",
+    "description": "A publication destination served by a connector (Next.js revalidation, WordPress, signed webhook)"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "site": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::site.site",
+      "inversedBy": "destinations"
+    },
+    "connector": {
+      "type": "enumeration",
+      "enum": [
+        "webhook",
+        "nextjs",
+        "wordpress"
+      ],
+      "required": true,
+      "default": "webhook"
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "config": {
+      "type": "json"
+    },
+    "secretRef": {
+      "type": "string",
+      "private": true
+    },
+    "contentTypes": {
+      "type": "json"
+    },
+    "health": {
+      "type": "enumeration",
+      "enum": [
+        "unknown",
+        "healthy",
+        "unhealthy"
+      ],
+      "default": "unknown"
+    },
+    "lastHealthCheckAt": {
+      "type": "datetime"
+    },
+    "lastHealthMessage": {
+      "type": "text"
+    }
+  }
+}

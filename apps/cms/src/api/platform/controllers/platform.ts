@@ -1,0 +1,63 @@
+import { getConnector, resolveSecret } from '@gcms/connectors';
+import { SITE_UID, DEST_UID } from '../../../platform/constants';
+import { generateKey, hashKey } from '../../../platform/keys';
+import { statusForDocument, retry, syncDocument } from '../../../platform/publishing';
+
+const s = () => (globalThis as any).strapi as any;
+const TYPES: Record<string, string> = { page: 'api::page.page', article: 'api::article.article' };
+
+export default {
+  /** Issue new delivery and preview keys. They are returned once and only their hashes are stored. */
+  async rotateKeys(ctx: any) {
+    const site = await s().db.query(SITE_UID).findOne({ where: { documentId: ctx.params.id } });
+    if (!site) return ctx.notFound('Site not found');
+    const deliveryKey = generateKey('live', site.siteKey);
+    const previewKey = generateKey('prev', site.siteKey);
+    await s().db.query(SITE_UID).update({ where: { id: site.id }, data: { deliveryKeyHash: hashKey(deliveryKey), previewKeyHash: hashKey(previewKey), keysRotatedAt: new Date() } });
+    ctx.set('cache-control', 'no-store');
+    ctx.body = { data: { siteKey: site.siteKey, deliveryKey, previewKey, note: 'Store these now. They cannot be shown again; rotate to replace them.' } };
+  },
+  async publications(ctx: any) {
+    const uid = TYPES[ctx.params.type];
+    if (!uid) return ctx.badRequest('type must be page or article');
+    ctx.body = { data: await statusForDocument(uid, ctx.params.id) };
+  },
+  async sync(ctx: any) {
+    const uid = TYPES[ctx.params.type];
+    if (!uid) return ctx.badRequest('type must be page or article');
+    const created = await syncDocument(uid, ctx.params.id);
+    ctx.body = { data: { created: created.length } };
+  },
+  async retry(ctx: any) {
+    try {
+      const created = await retry(ctx.params.id);
+      if (!created) return ctx.notFound('Publication not found');
+      ctx.body = { data: { publicationId: created.documentId, generation: created.generation } };
+    } catch (e: any) {
+      ctx.status = 409;
+      ctx.body = { error: { status: 409, name: 'ConflictError', message: e.message } };
+    }
+  },
+  async capabilities(ctx: any) {
+    const dest = await s().db.query(DEST_UID).findOne({ where: { documentId: ctx.params.id } });
+    if (!dest) return ctx.notFound('Destination not found');
+    const c = getConnector(dest.connector);
+    ctx.body = { data: { capabilities: c.capabilities(dest.config ?? {}), configProblems: c.validateConfig(dest.config ?? {}) } };
+  },
+  async testDestination(ctx: any) {
+    const dest = await s().db.query(DEST_UID).findOne({ where: { documentId: ctx.params.id } });
+    if (!dest) return ctx.notFound('Destination not found');
+    let secret: string | null = null;
+    try {
+      secret = resolveSecret(dest.secretRef);
+    } catch {
+      secret = null;
+    }
+    const result = await getConnector(dest.connector).testConnection(dest.config ?? {}, secret);
+    await s().db.query(DEST_UID).update({
+      where: { id: dest.id },
+      data: { health: result.ok ? 'healthy' : 'unhealthy', lastHealthCheckAt: new Date(), lastHealthMessage: result.message },
+    });
+    ctx.body = { data: result };
+  },
+};

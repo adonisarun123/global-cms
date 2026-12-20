@@ -1,0 +1,146 @@
+// Acceptance harness: boots the real CMS (in-process Strapi, compiled build),
+// the real connector worker, and a mock website that behaves like a Next.js
+// destination (signed revalidation + rendered gcms-revision marker).
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const root = path.resolve(here, '../..');
+const cmsDir = path.join(root, 'apps/cms');
+
+export const ENGINE = process.env.GCMS_DB ?? 'postgres';
+
+const DB = {
+  postgres: { DATABASE_CLIENT: 'postgres', DATABASE_HOST: process.env.PGHOST ?? '127.0.0.1', DATABASE_PORT: process.env.PGPORT ?? '5432', DATABASE_NAME: 'gcms_test', DATABASE_USERNAME: 'gcms', DATABASE_PASSWORD: 'gcms' },
+  mysql: { DATABASE_CLIENT: 'mysql', DATABASE_HOST: process.env.MYSQL_HOST ?? '127.0.0.1', DATABASE_PORT: process.env.MYSQL_PORT ?? '3306', DATABASE_NAME: 'gcms_test', DATABASE_USERNAME: 'gcms', DATABASE_PASSWORD: 'gcms' },
+}[ENGINE];
+
+/** Drop and recreate the test database so each run starts from an empty CMS. */
+export async function resetDatabase() {
+  if (ENGINE === 'postgres') {
+    const { Client } = require(require.resolve('pg', { paths: [cmsDir] }));
+    const c = new Client({ host: DB.DATABASE_HOST, port: +DB.DATABASE_PORT, user: 'gcms', password: 'gcms', database: 'gcms' });
+    await c.connect();
+    await c.query('DROP DATABASE IF EXISTS gcms_test WITH (FORCE)');
+    await c.query('CREATE DATABASE gcms_test');
+    await c.end();
+  } else {
+    const mysql = require(require.resolve('mysql2/promise', { paths: [cmsDir] }));
+    const c = await mysql.createConnection({ host: DB.DATABASE_HOST, port: +DB.DATABASE_PORT, user: 'root', password: process.env.MYSQL_ROOT_PASSWORD ?? 'gcms-root', allowPublicKeyRetrieval: true });
+    await c.query('DROP DATABASE IF EXISTS gcms_test');
+    await c.query('CREATE DATABASE gcms_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci');
+    await c.query("GRANT ALL PRIVILEGES ON gcms_test.* TO 'gcms'@'%'");
+    await c.end();
+  }
+}
+
+export async function flushRedis(url) {
+  const { Queue } = require(require.resolve('bullmq', { paths: [path.join(root, 'apps/worker')] }));
+  const { redisConnection } = require(path.join(root, 'apps/worker/dist/index.js'));
+  const q = new Queue('gcms-publications', { connection: redisConnection(url) });
+  await q.obliterate({ force: true });
+  await q.close();
+}
+
+/** A website that renders platform content (stands in for a Next.js site). */
+export function startMockSite({ secret, verifySignature }) {
+  const state = {
+    pages: new Map(), // path -> { revision, title }
+    received: [], // webhook payloads
+    failNext: 0, // respond 503 to the next N webhooks
+    failAll: false,
+    staleReads: 0, // serve the previous revision for N reads after an update
+    previous: new Map(),
+  };
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const ch of req) chunks.push(ch);
+    const raw = Buffer.concat(chunks).toString('utf8');
+    if (req.method === 'POST' && req.url === '/api/gcms/revalidate') {
+      if (!verifySignature(secret, raw, req.headers['x-gcms-signature'])) {
+        res.writeHead(401).end('bad signature');
+        return;
+      }
+      if (state.failAll || state.failNext > 0) {
+        state.failNext = Math.max(0, state.failNext - 1);
+        res.writeHead(503).end('unavailable');
+        return;
+      }
+      const body = JSON.parse(raw);
+      state.received.push(body);
+      for (const p of body.paths ?? []) {
+        state.previous.set(p, state.pages.get(p) ?? null);
+        if (body.event === 'content.publish') state.pages.set(p, { revision: body.content.revision, title: body.content.data.title });
+        else state.pages.delete(p);
+      }
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ revalidated: true }));
+      return;
+    }
+    const p = decodeURI(req.url.split('?')[0]);
+    let page = state.pages.has(p) ? state.pages.get(p) : null;
+    if (state.staleReads > 0 && state.previous.has(p)) {
+      state.staleReads--;
+      page = state.previous.get(p);
+    }
+    if (!page) {
+      res.writeHead(404).end('not found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<html><head><title>${page.title}</title><meta name="gcms-revision" content="${page.revision}"></head><body></body></html>`);
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, state, url: `http://127.0.0.1:${server.address().port}` })));
+}
+
+export async function startPlatform({ redisUrl, workerToken, extraEnv = {} }) {
+  Object.assign(process.env, DB, {
+    NODE_ENV: 'production',
+    HOST: '127.0.0.1',
+    PORT: '0',
+    REDIS_URL: redisUrl,
+    WORKER_TOKEN: workerToken,
+    GCMS_LOCALES: 'en,hi',
+    GCMS_ALLOW_PRIVATE_DESTINATIONS: 'true',
+    GCMS_SCHEDULER_INTERVAL_MS: '250',
+    GCMS_RETRY_BASE_MS: '150',
+    GCMS_VERIFY_BASE_MS: '150',
+    GCMS_MAX_ATTEMPTS: '3',
+    GCMS_MAX_VERIFY_ATTEMPTS: '6',
+    GCMS_LEASE_MS: '2500',
+    GCMS_REDISPATCH_AFTER_MS: '1500',
+    STRAPI_TELEMETRY_DISABLED: 'true',
+    APP_KEYS: 'testKeyA,testKeyB',
+    API_TOKEN_SALT: 'test-api-token-salt',
+    ADMIN_JWT_SECRET: 'test-admin-jwt-secret',
+    JWT_SECRET: 'test-jwt-secret',
+    TRANSFER_TOKEN_SALT: 'test-transfer-salt',
+    ENCRYPTION_KEY: 'test-encryption-key-0123456789ab',
+    BROWSER: 'false',
+    ...extraEnv,
+  });
+  const { createStrapi } = require(require.resolve('@strapi/strapi', { paths: [cmsDir] }));
+  const app = createStrapi({ appDir: cmsDir, distDir: path.join(cmsDir, 'dist') });
+  app.log.level = 'warn';
+  await app.load();
+  app.server.mount();
+  await new Promise((resolve) => app.server.httpServer.listen(0, '127.0.0.1', resolve));
+  const cmsUrl = `http://127.0.0.1:${app.server.httpServer.address().port}`;
+
+  const { startWorker } = require(path.join(root, 'apps/worker/dist/index.js'));
+  const logs = [];
+  const newWorker = () => startWorker({ redisUrl, cmsUrl, workerToken, concurrency: 4, log: (msg, meta) => logs.push({ msg, ...meta }) });
+  return { strapi: app, cmsUrl, worker: newWorker(), newWorker, workerLogs: logs };
+}
+
+export async function waitFor(fn, { timeout = 20000, interval = 150, label = 'condition' } = {}) {
+  const start = Date.now();
+  let last;
+  while (Date.now() - start < timeout) {
+    last = await fn();
+    if (last) return last;
+    await new Promise((r) => setTimeout(r, interval));
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}

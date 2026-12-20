@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.cache/
+.tmp/
+.strapi/
+.next/
+.env
+.env.local
+*.log
+.DS_Store
+coverage/
+apps/cms/public/uploads/*
+!apps/cms/public/uploads/.gitkeep
+apps/cms/types/generated/

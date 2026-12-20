@@ -1,0 +1,45 @@
+# Implementation status
+
+Honest record of what exists, what has been verified, and what remains.
+"Verified" means exercised by an automated test in this repository that passed
+on both database profiles unless stated otherwise.
+
+## Phase 1: Content and database foundation
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| Strapi 5 content core (organizations, sites, destinations, pages, articles, SEO component, i18n) | Built, verified | `apps/cms/src/api/*`, acceptance suite |
+| MySQL 8.4 and PostgreSQL 17 profiles from one build | Verified | `npm run test:acceptance:{postgres,mysql}`, 13/13 each |
+| Site registry with per-site delivery and preview keys (hashed, rotatable) | Verified | EXT-05, EXT-06, EXT-16 |
+| Delivery API with stable contract, draft isolation, locale handling, ETag, bounded caching | Verified | EXT-01/02, EXT-06, EXT-20 |
+| Slug normalization and per-site/locale uniqueness | Verified | EXT-20 |
+| Durable publication intent (outbox) committed before queue dispatch | Verified | EXT-08, EXT-09 |
+| Per-destination states incl. accepted vs verified live | Verified | EXT-10 |
+| Generation-based supersession, one lease per link, stale-callback rejection | Verified | EXT-08, EXT-21 |
+| Duplicate prevention for repeated publish requests | Verified | EXT-07 |
+| Withdrawal with destination confirmation | Verified | EXT-11 |
+| Bounded retries with backoff, visible failure, editor retry | Verified | EXT-09 |
+| Unsupported operations recorded with explanation | Verified | EXT-19 |
+| Secret references (`env:NAME`), secrets never stored in rows or logged | Verified (env provider only) | EXT-16 |
+| SSRF guard on destination URLs | Unit-tested | `packages/connectors` tests |
+| Admin RBAC conditions scoping editors to their organizations | Built, **not yet tested** | `apps/cms/src/index.ts` |
+| Desired-state repair pass (recovers intents lost between publish and outbox write) | Built, exercised indirectly | scheduler `tick({repair})` |
+
+A real cross-engine defect was found and fixed by running the suite on MySQL:
+under REPEATABLE READ, a plain read inside the claim transaction fixed the
+snapshot before the row lock was taken, which allowed two workers to claim the
+same publication. All decisions now use locking reads.
+
+## Remaining / not built yet
+
+- Review workflows beyond "publish = approve" (multi-step approval).
+- Rollback to a selected earlier revision (as a new delivery).
+- Media transfer to destinations; WordPress SEO-plugin fields; page-builder formats.
+- Admin UI panel showing per-destination publication status on the edit screen
+  (statuses are visible in the Publication collection and via the management API).
+- Shared multi-tenant hosting isolation beyond per-organization admin conditions;
+  the recommended baseline is one deployment/database per customer.
+- Managed secret store providers (Vault, AWS Secrets Manager); only `env:` today.
+- Engine migration tooling (MySQL ↔ PostgreSQL export/transform/import), full restore drills (EXT-17, EXT-18).
+- External database connectors (Phase 5), controlled write-back (Phase 6).
+- Production hosting configuration (Render/Vercel), observability (Sentry, metrics).

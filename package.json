@@ -1,0 +1,26 @@
+{
+  "name": "global-cms",
+  "private": true,
+  "version": "0.1.0",
+  "description": "External CMS and publishing platform: Strapi 5 content core on MySQL or PostgreSQL, delivery API, durable per-destination publishing",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "examples/*"
+  ],
+  "scripts": {
+    "build:packages": "npm run build -w @gcms/connectors -w @gcms/delivery-client",
+    "build": "npm run build:packages && npm run build -w @gcms/worker && npm run build -w @gcms/cms",
+    "infra:up": "docker compose up -d postgres mysql redis",
+    "infra:down": "docker compose down",
+    "dev:cms": "npm run develop -w @gcms/cms",
+    "dev:worker": "npm run dev -w @gcms/worker",
+    "test:unit": "npm run test -w @gcms/connectors",
+    "test:acceptance:postgres": "GCMS_DB=postgres node --test --test-concurrency=1 tests/acceptance/run.test.mjs",
+    "test:acceptance:mysql": "GCMS_DB=mysql node --test --test-concurrency=1 tests/acceptance/run.test.mjs",
+    "test:acceptance": "npm run test:acceptance:postgres && npm run test:acceptance:mysql"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

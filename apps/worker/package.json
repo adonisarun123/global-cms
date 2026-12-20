@@ -1,0 +1,21 @@
+{
+  "name": "@gcms/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Persistent connector worker: executes durable publication jobs against destinations",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "dev": "npm run build && node --env-file-if-exists=.env dist/main.js"
+  },
+  "dependencies": {
+    "@gcms/connectors": "0.1.0",
+    "bullmq": "6.9.0",
+    "ioredis": "^5.11.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5"
+  }
+}

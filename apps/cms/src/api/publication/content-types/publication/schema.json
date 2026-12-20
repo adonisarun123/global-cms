@@ -1,0 +1,140 @@
+{
+  "kind": "collectionType",
+  "collectionName": "gcms_publications",
+  "info": {
+    "singularName": "publication",
+    "pluralName": "publications",
+    "displayName": "Publication",
+    "description": "Durable publication intent (outbox) and its per-destination delivery outcome"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "idempotencyKey": {
+      "type": "string",
+      "required": true,
+      "unique": true
+    },
+    "operation": {
+      "type": "enumeration",
+      "enum": [
+        "publish",
+        "withdraw"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": [
+        "queued",
+        "sending",
+        "uncertain",
+        "accepted",
+        "awaiting_visibility",
+        "verified_live",
+        "verification_unavailable",
+        "failed",
+        "superseded",
+        "withdrawn"
+      ],
+      "default": "queued",
+      "required": true
+    },
+    "contentUid": {
+      "type": "string",
+      "required": true
+    },
+    "contentDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "contentLocale": {
+      "type": "string"
+    },
+    "organizationDocumentId": {
+      "type": "string"
+    },
+    "siteDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "destinationDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "linkKey": {
+      "type": "string",
+      "required": true
+    },
+    "generation": {
+      "type": "integer",
+      "required": true
+    },
+    "revision": {
+      "type": "string"
+    },
+    "snapshot": {
+      "type": "json"
+    },
+    "attempts": {
+      "type": "integer",
+      "default": 0
+    },
+    "verifyAttempts": {
+      "type": "integer",
+      "default": 0
+    },
+    "nextAttemptAt": {
+      "type": "datetime"
+    },
+    "dispatchedAt": {
+      "type": "datetime"
+    },
+    "leaseToken": {
+      "type": "string",
+      "private": true
+    },
+    "leaseUntil": {
+      "type": "datetime"
+    },
+    "acceptedAt": {
+      "type": "datetime"
+    },
+    "completedAt": {
+      "type": "datetime"
+    },
+    "externalId": {
+      "type": "string"
+    },
+    "externalUrl": {
+      "type": "string"
+    },
+    "lastError": {
+      "type": "text"
+    },
+    "errorKind": {
+      "type": "enumeration",
+      "enum": [
+        "transient",
+        "permanent",
+        "unsupported",
+        "visibility"
+      ]
+    },
+    "externalVersion": {
+      "type": "string"
+    },
+    "detail": {
+      "type": "text"
+    }
+  }
+}

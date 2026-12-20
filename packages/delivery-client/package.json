@@ -1,0 +1,14 @@
+{
+  "name": "@gcms/delivery-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript client for the Global CMS delivery API (server-side use in websites)",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./webhook": { "types": "./dist/webhook.d.ts", "default": "./dist/webhook.js" }
+  },
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "devDependencies": { "typescript": "^5", "@types/node": "^22" }
+}
