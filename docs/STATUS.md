@@ -9,7 +9,7 @@ on both database profiles unless stated otherwise.
 | Capability | Status | Evidence |
 | --- | --- | --- |
 | Strapi 5 content core (organizations, sites, destinations, pages, articles, SEO component, i18n) | Built, verified | `apps/cms/src/api/*`, acceptance suite |
-| MySQL 8.4 and PostgreSQL 17 profiles from one build | Verified | `npm run test:acceptance:{postgres,mysql}`, 13/13 each |
+| MySQL 8.4 and PostgreSQL 17 profiles from one build | Verified | `npm run test:acceptance:{postgres,mysql}`, 15/15 each |
 | Site registry with per-site delivery and preview keys (hashed, rotatable) | Verified | EXT-05, EXT-06, EXT-16 |
 | Delivery API with stable contract, draft isolation, locale handling, ETag, bounded caching | Verified | EXT-01/02, EXT-06, EXT-20 |
 | Slug normalization and per-site/locale uniqueness | Verified | EXT-20 |
@@ -22,7 +22,7 @@ on both database profiles unless stated otherwise.
 | Unsupported operations recorded with explanation | Verified | EXT-19 |
 | Secret references (`env:NAME`), secrets never stored in rows or logged | Verified (env provider only) | EXT-16 |
 | SSRF guard on destination URLs | Unit-tested | `packages/connectors` tests |
-| Admin RBAC conditions scoping editors to their organizations | Built, **not yet tested** | `apps/cms/src/index.ts` |
+| Admin RBAC conditions scoping editors to their organizations | Verified (content manager list/read/update) | EXT-05 admin test |
 | Desired-state repair pass (recovers intents lost between publish and outbox write) | Built, exercised indirectly | scheduler `tick({repair})` |
 
 A real cross-engine defect was found and fixed by running the suite on MySQL:
@@ -38,6 +38,14 @@ same publication. All decisions now use locking reads.
 | Next.js 16 reference site (`examples/nextjs-site`): ISR pages, SEO metadata, revision marker, signed revalidation route, draft-mode preview | Verified on both engines | `tests/e2e/nextjs.test.mjs` (publish → verified live, update → new revision verified, preview, withdrawal → 404) |
 | Generic HTTP integration guide (PHP example, webhook contract) | Written | `docs/integration-guide.md` |
 | Website hosting and operational databases stay independent | By design | site only holds a delivery key |
+
+## Phase 4: Operational hardening (partial)
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| `GET /api/platform/health`: queue depth, publication states, items needing action, oldest pending age, unhealthy destinations | Verified | acceptance "operational diagnostics" |
+| Worker crash, destination outage, obsolete replay, stale callbacks | Verified | EXT-08, EXT-09, EXT-21 |
+| Redis outage drill (intents stay durable, dispatch resumes) | Designed (dispatch failure leaves `dispatchedAt` unset), **not drilled** | — |
 
 ## Phase 3: Existing CMS publishing (WordPress)
 

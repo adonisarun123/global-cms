@@ -1,12 +1,18 @@
 import { getConnector, resolveSecret } from '@gcms/connectors';
 import { SITE_UID, DEST_UID } from '../../../platform/constants';
 import { generateKey, hashKey } from '../../../platform/keys';
-import { statusForDocument, retry, syncDocument } from '../../../platform/publishing';
+import { statusForDocument, retry, syncDocument, diagnostics } from '../../../platform/publishing';
 
 const s = () => (globalThis as any).strapi as any;
 const TYPES: Record<string, string> = { page: 'api::page.page', article: 'api::article.article' };
 
 export default {
+  /** Operational diagnostics: queue depth, publication states, stuck work, unhealthy destinations. */
+  async health(ctx: any) {
+    const d = await diagnostics();
+    ctx.status = d.ok ? 200 : 503;
+    ctx.body = { data: d };
+  },
   /** Issue new delivery and preview keys. They are returned once and only their hashes are stored. */
   async rotateKeys(ctx: any) {
     const site = await s().db.query(SITE_UID).findOne({ where: { documentId: ctx.params.id } });

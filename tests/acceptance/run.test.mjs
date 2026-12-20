@@ -69,6 +69,7 @@ async function setup() {
 
   const org = await docs('api::organization.organization').create({ data: { name: 'Clinic Group', slug: 'clinic-group' } });
   const orgB = await docs('api::organization.organization').create({ data: { name: 'Other Co', slug: 'other-co' } });
+  ids.orgA = org.documentId;
   const siteA = await docs('api::site.site').create({ data: { name: 'Clinic Site', siteKey: 'clinic-site', organization: org.documentId, baseUrl: mock.url, defaultLocale: 'en' } });
   const siteB = await docs('api::site.site').create({ data: { name: 'Other Site', siteKey: 'other-site', organization: orgB.documentId, baseUrl: 'https://other.example', defaultLocale: 'en' } });
   ids.siteA = siteA.documentId;
@@ -352,4 +353,45 @@ test(`[${ENGINE}] connector capabilities are advertised`, async () => {
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.data.capabilities.contentTypes, ['api::page.page']);
   assert.deepEqual(r.body.data.configProblems, []);
+});
+
+test(`[${ENGINE}] EXT-05 admin editors only see and edit content of their own organizations`, async () => {
+  const roleSvc = P.strapi.service('admin::role');
+  const role = await roleSvc.create({ name: 'Organization editor', description: 'Scoped to own organizations' });
+  const fields = ['title', 'slug', 'site', 'body', 'seo.metaTitle', 'seo.metaDescription', 'seo.canonicalUrl', 'seo.noIndex'];
+  await roleSvc.assignPermissions(
+    role.id,
+    ['read', 'update'].map((a) => ({ action: `plugin::content-manager.explorer.${a}`, subject: PAGE, properties: { fields, locales: ['en', 'hi'] }, conditions: ['api::gcms-org-content'] })),
+  );
+  const password = `Ed1tor-${Math.random().toString(36).slice(2)}A`;
+  const user = await P.strapi.service('admin::user').create({ firstname: 'Org', lastname: 'Editor', email: 'org-editor@example.test', password, isActive: true, roles: [role.id] });
+  await docs('api::organization.organization').update({ documentId: ids.orgA, data: { editors: [user.id] } });
+
+  const login = await fetch(`${P.cmsUrl}/admin/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'org-editor@example.test', password }) }).then((r) => r.json());
+  const token = login.data?.token;
+  assert.ok(token, JSON.stringify(login));
+  const cm = (p, init = {}) => fetch(`${P.cmsUrl}/content-manager/collection-types/${PAGE}${p}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
+
+  const list = await (await cm('?page=1&pageSize=100&locale=en')).json();
+  const titles = list.results.map((r) => r.title);
+  assert.ok(titles.length > 0, 'editor sees own organization content');
+  assert.ok(!titles.includes('Other services'), `site B content leaked: ${titles}`);
+
+  const otherPage = await docs(PAGE).findFirst({ locale: 'en', filters: { site: { documentId: ids.siteB } } });
+  const read = await cm(`/${otherPage.documentId}?locale=en`);
+  assert.ok([403, 404].includes(read.status), `read other org: HTTP ${read.status}`);
+  const write = await cm(`/${otherPage.documentId}?locale=en`, { method: 'PUT', body: JSON.stringify({ title: 'hijacked' }) });
+  assert.ok([403, 404].includes(write.status), `write other org: HTTP ${write.status}`);
+  const after = await docs(PAGE).findOne({ documentId: otherPage.documentId, locale: 'en' });
+  assert.equal(after.title, 'Other services');
+});
+
+test(`[${ENGINE}] operational diagnostics report queue and publication health`, async () => {
+  const r = await mgmt('GET', '/health');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.database, ENGINE === 'postgres' ? 'postgres' : 'mysql');
+  assert.equal(typeof r.body.data.queue.waiting, 'number');
+  assert.ok(r.body.data.publications.verified_live >= 1);
+  assert.ok(r.body.data.needsAction >= 1, 'failed publications are counted as needing action');
+  assert.ok([401, 403].includes((await fetch(`${P.cmsUrl}/api/platform/health`)).status));
 });

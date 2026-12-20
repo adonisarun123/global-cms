@@ -546,3 +546,37 @@ export async function ensureIndexes() {
     }
   }
 }
+
+/* ------------------------------------------------------------ diagnostics */
+
+export async function diagnostics() {
+  const c = (a: string) => col(PUB_UID, a);
+  const t = table(PUB_UID);
+  const byState = await s().db.connection(t).select(c('state')).count({ n: '*' }).groupBy(c('state'));
+  const states: Record<string, number> = {};
+  for (const r of byState) states[r[c('state')]] = Number(r.n);
+  const oldest = await s()
+    .db.connection(t)
+    .whereIn(c('state'), ['queued', 'uncertain', 'sending'])
+    .min({ at: 'created_at' })
+    .first();
+  const oldestPendingSeconds = oldest?.at ? Math.round((Date.now() - new Date(oldest.at).getTime()) / 1000) : 0;
+  let queue: Record<string, number> | { error: string };
+  try {
+    queue = await getQueue().getJobCounts('waiting', 'active', 'delayed', 'failed', 'completed');
+  } catch (err: any) {
+    queue = { error: err?.message ?? 'queue unavailable' };
+  }
+  const unhealthyDestinations = await s().db.query(DEST_UID).findMany({ where: { health: 'unhealthy' }, select: ['documentId', 'name', 'lastHealthMessage'] });
+  const queueOk = !('error' in queue);
+  return {
+    ok: queueOk,
+    database: s().config.get('database.connection.client'),
+    queue,
+    publications: states,
+    needsAction: (states.failed ?? 0) + (states.verification_unavailable ?? 0),
+    oldestPendingSeconds,
+    unhealthyDestinations,
+    checkedAt: new Date().toISOString(),
+  };
+}
