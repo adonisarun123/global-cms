@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { resolveSecret } from '@gcms/connectors';
+import { resolveSecretAsync } from '@gcms/connectors';
 
 /**
  * Read-only import from an external MySQL/PostgreSQL table or view
@@ -111,7 +111,7 @@ export async function readSource(src: ImportSource, env: NodeJS.ProcessEnv, cb: 
   assertIdent(src.schemaName, 'schema');
   assertIdent(src.relationName, 'relation');
   for (const c of src.columns) assertIdent(c, 'column');
-  const url = resolveSecret(src.secretRef, env);
+  const url = await resolveSecretAsync(src.secretRef, env);
   if (!url) throw new Error(`Data source secret ${src.secretRef} is not set in the worker environment`);
   const reader = src.engine === 'mysql' ? await mysqlReader(url, src) : await pgReader(url, src);
   try {

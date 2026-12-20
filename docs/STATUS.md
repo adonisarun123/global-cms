@@ -20,7 +20,7 @@ on both database profiles unless stated otherwise.
 | Withdrawal with destination confirmation | Verified | EXT-11 |
 | Bounded retries with backoff, visible failure, editor retry | Verified | EXT-09 |
 | Unsupported operations recorded with explanation | Verified | EXT-19 |
-| Secret references (`env:NAME`), secrets never stored in rows or logged | Verified (env provider only) | EXT-16 |
+| Secret references: `env:`, `file:`, `vault:` (KV v2), `aws-sm:` (Secrets Manager, SigV4), JSON `#field`; never stored in rows or logged | env verified end to end (EXT-16); Vault and AWS verified against protocol mocks, SigV4 against the AWS test vector | `packages/connectors/src/secrets.test.ts` |
 | SSRF guard on destination URLs | Unit-tested | `packages/connectors` tests |
 | Admin RBAC conditions scoping editors to their organizations | Verified (content manager list/read/update) | EXT-05 admin test |
 | Desired-state repair pass (recovers intents lost between publish and outbox write) | Built, exercised indirectly | scheduler `tick({repair})` |
@@ -95,7 +95,6 @@ The WordPress e2e runs in CI against a disposable WordPress on both engines.
 - Media transfer to destinations; WordPress SEO-plugin fields; page-builder formats.
 - Shared multi-tenant hosting isolation beyond per-organization admin conditions;
   the recommended baseline is one deployment/database per customer.
-- Managed secret store providers (Vault, AWS Secrets Manager); only `env:` today.
 - Engine migration tooling (MySQL ↔ PostgreSQL export/transform/import), full restore drills (EXT-17, EXT-18).
-- Controlled write-back to external databases (Phase 6); scheduled imports and an admin screen for data sources.
+- Controlled write-back to external databases (Phase 6); an admin screen for data sources (they are edited as a normal collection; scheduled runs are built).
 - Production hosting configuration (Render/Vercel), observability (Sentry, metrics).

@@ -1,4 +1,4 @@
-import { getConnector, resolveSecret } from '@gcms/connectors';
+import { getConnector, resolveSecretAsync } from '@gcms/connectors';
 import { SITE_UID, DEST_UID } from '../../../platform/constants';
 import { generateKey, hashKey } from '../../../platform/keys';
 import { requestRun } from '../../../platform/imports';
@@ -85,7 +85,7 @@ export default {
     if (!dest) return ctx.notFound('Destination not found');
     let secret: string | null = null;
     try {
-      secret = resolveSecret(dest.secretRef);
+      secret = await resolveSecretAsync(dest.secretRef);
     } catch {
       secret = null;
     }

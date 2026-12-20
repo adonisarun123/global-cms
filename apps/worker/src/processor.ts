@@ -1,4 +1,4 @@
-import { getConnector, resolveSecret, ConnectorError, type DeliveryResult, type VerifyResult } from '@gcms/connectors';
+import { getConnector, resolveSecretAsync, ConnectorError, type DeliveryResult, type VerifyResult } from '@gcms/connectors';
 import { CmsClient } from './cms-client';
 
 export interface JobData {
@@ -29,7 +29,7 @@ export async function processJob(kind: 'deliver' | 'verify', data: JobData, deps
   const { secretRef, ...rest } = claim.context;
   let secret: string | null = null;
   try {
-    secret = resolveSecret(secretRef, deps.env);
+    secret = await resolveSecretAsync(secretRef, deps.env ?? process.env);
   } catch (e: any) {
     secret = null;
   }

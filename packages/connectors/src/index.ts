@@ -26,9 +26,12 @@ export function getConnector(type: string): Connector {
  * Supported here: "env:NAME" (process environment). Add providers for
  * Vault / AWS Secrets Manager / Render secret files as deployments require.
  */
+/** Synchronous resolution, `env:` only. Prefer resolveSecretAsync, which supports every provider. */
 export function resolveSecret(ref: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string | null {
   if (!ref) return null;
   const [scheme, name] = ref.split(':', 2);
   if (scheme === 'env' && name) return env[name] ?? null;
-  throw new Error(`Unsupported secret reference scheme: ${scheme}`);
+  throw new Error(`Secret reference scheme "${scheme}" needs resolveSecretAsync`);
 }
+
+export { resolveSecretAsync, clearSecretCache, signV4, SecretError } from './secrets';
