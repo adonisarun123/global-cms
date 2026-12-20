@@ -39,6 +39,21 @@ same publication. All decisions now use locking reads.
 | Generic HTTP integration guide (PHP example, webhook contract) | Written | `docs/integration-guide.md` |
 | Website hosting and operational databases stay independent | By design | site only holds a delivery key |
 
+## Phase 3: Existing CMS publishing (WordPress)
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| WordPress connector: create/update posts and pages via REST + Application Password | Verified against real WordPress 6 (Docker) on both engines | `tests/e2e/wordpress.test.mjs` |
+| Markdown → HTML, excerpt, publish date, slug | Verified | same |
+| Update targets the same post (no duplicates), crash-safe adoption via marker comment | Verified (real WP + unit test) | e2e + `packages/connectors` tests |
+| Concurrent edit in WordPress detected; publication stops for review, edit not overwritten | Verified | same |
+| Withdrawal → WordPress trash, confirmed via the public API | Verified | same |
+| Foreign post with the same slug is never taken over | Unit-tested | `packages/connectors` tests |
+| Not supported (declared in capabilities): SEO-plugin fields, media, page builders, custom meta, multilingual WordPress | — | `wordpress.capabilities()` |
+
+The WordPress e2e needs a disposable WordPress (`npm run wordpress:up`) and is
+not yet part of CI.
+
 ## Remaining / not built yet
 
 - Review workflows beyond "publish = approve" (multi-step approval).

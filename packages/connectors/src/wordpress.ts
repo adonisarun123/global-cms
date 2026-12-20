@@ -187,25 +187,10 @@ export const wordpressConnector: Connector = {
     if (!res.ok) return { state: 'not_yet', detail: `public API returns HTTP ${res.status}` };
     const rec: any = await res.json();
     if (rec.status && rec.status !== 'publish') return { state: 'not_yet', detail: `status ${rec.status}` };
-    const expectedTitle = ctx.snapshot?.title;
-    if (expectedTitle && rec?.title?.rendered && decode(rec.title.rendered) !== expectedTitle) {
-      return { state: 'not_yet', detail: 'public title does not match the delivered revision' };
+    // Our write recorded WordPress's modified_gmt; the public record must show that version (or a later edit).
+    if (ctx.link.externalVersion && rec.modified_gmt && rec.modified_gmt < ctx.link.externalVersion) {
+      return { state: 'not_yet', detail: `public record is older (${rec.modified_gmt}) than the delivered write (${ctx.link.externalVersion})` };
     }
     return { state: 'verified', detail: `published at ${rec.link}` };
   },
 };
-
-function decode(s: string): string {
-  return s
-    .replace(/&#8217;/g, '’')
-    .replace(/&#8216;/g, '‘')
-    .replace(/&#8220;/g, '“')
-    .replace(/&#8221;/g, '”')
-    .replace(/&#8211;/g, '–')
-    .replace(/&#8212;/g, '—')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>');
-}
