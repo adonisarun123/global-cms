@@ -2,8 +2,9 @@ import { Worker, type ConnectionOptions } from 'bullmq';
 import { hostname } from 'node:os';
 import { CmsClient } from './cms-client';
 import { processJob, type JobData } from './processor';
+import { runImport } from './run-import';
 
-export { processJob, CmsClient };
+export { processJob, CmsClient, runImport };
 
 export const QUEUE_NAME = 'gcms-publications';
 
@@ -35,7 +36,10 @@ export function startWorker(opts: StartOptions) {
   const log = opts.log ?? ((msg, meta) => console.log(JSON.stringify({ level: 'info', msg, ...meta, workerId, at: new Date().toISOString() })));
   const worker = new Worker<JobData>(
     QUEUE_NAME,
-    async (job) => processJob(job.name === 'verify' ? 'verify' : 'deliver', job.data, { cms, workerId, env: opts.env, log }),
+    async (job) =>
+      job.name === 'import'
+        ? runImport((job.data as any).dataSourceId, { cms, env: opts.env ?? process.env, log })
+        : processJob(job.name === 'verify' ? 'verify' : 'deliver', job.data, { cms, workerId, env: opts.env, log }),
     { connection: redisConnection(opts.redisUrl), concurrency: opts.concurrency ?? 5 },
   );
   worker.on('failed', (job, err) => log('job failed', { jobId: job?.id, error: err.message }));

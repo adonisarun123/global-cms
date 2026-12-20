@@ -1,0 +1,53 @@
+{
+  "kind": "collectionType",
+  "collectionName": "gcms_source_records",
+  "info": {
+    "singularName": "source-record",
+    "pluralName": "source-records",
+    "displayName": "Source record",
+    "description": "Stable mapping between an external source row and the CMS document it produced"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "recordKey": {
+      "type": "string",
+      "required": true,
+      "unique": true
+    },
+    "dataSourceDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "sourceRecordId": {
+      "type": "string",
+      "required": true
+    },
+    "contentUid": {
+      "type": "string",
+      "required": true
+    },
+    "contentDocumentId": {
+      "type": "string"
+    },
+    "contentHash": {
+      "type": "string"
+    },
+    "mappingVersion": {
+      "type": "integer"
+    },
+    "deleted": {
+      "type": "boolean",
+      "default": false
+    },
+    "lastSeenAt": {
+      "type": "datetime"
+    }
+  }
+}

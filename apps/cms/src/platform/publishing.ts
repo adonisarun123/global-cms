@@ -537,6 +537,7 @@ export async function ensureIndexes() {
     { t: table(LINK_UID), c: col(LINK_UID, 'linkKey'), name: 'gcms_link_key_uq', unique: true },
     { t: table(PUB_UID), c: col(PUB_UID, 'linkKey'), name: 'gcms_pub_link_idx', unique: false },
     { t: table(PUB_UID), c: col(PUB_UID, 'state'), name: 'gcms_pub_state_idx', unique: false },
+    { t: table('api::source-record.source-record'), c: col('api::source-record.source-record', 'recordKey'), name: 'gcms_src_key_uq', unique: true },
   ];
   for (const spec of specs) {
     try {

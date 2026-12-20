@@ -12,10 +12,13 @@
   "dependencies": {
     "@gcms/connectors": "0.1.0",
     "bullmq": "6.9.0",
-    "ioredis": "^5.11.1"
+    "ioredis": "^5.11.1",
+    "mysql2": "^3.27.0",
+    "pg": "^8.20.0"
   },
   "devDependencies": {
     "@types/node": "^22",
+    "@types/pg": "^8.23.1",
     "typescript": "^5"
   }
 }

@@ -9,7 +9,7 @@ on both database profiles unless stated otherwise.
 | Capability | Status | Evidence |
 | --- | --- | --- |
 | Strapi 5 content core (organizations, sites, destinations, pages, articles, SEO component, i18n) | Built, verified | `apps/cms/src/api/*`, acceptance suite |
-| MySQL 8.4 and PostgreSQL 17 profiles from one build | Verified | `npm run test:acceptance:{postgres,mysql}`, 15/15 each |
+| MySQL 8.4 and PostgreSQL 17 profiles from one build | Verified | `npm run test:acceptance:{postgres,mysql}`, 20/20 each (15 publishing + 5 import) |
 | Site registry with per-site delivery and preview keys (hashed, rotatable) | Verified | EXT-05, EXT-06, EXT-16 |
 | Delivery API with stable contract, draft isolation, locale handling, ETag, bounded caching | Verified | EXT-01/02, EXT-06, EXT-20 |
 | Slug normalization and per-site/locale uniqueness | Verified | EXT-20 |
@@ -62,6 +62,22 @@ same publication. All decisions now use locking reads.
 The WordPress e2e needs a disposable WordPress (`npm run wordpress:up`) and is
 not yet part of CI.
 
+## Phase 5: Read-only external database import
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| Data source registry (engine, `env:` secret ref, table/view, id column, field mapping, locale, auto-publish, delete policy) | Built | `apps/cms/src/api/data-source` |
+| Import from PostgreSQL and MySQL tables/views with a read-only user inside a READ ONLY transaction, keyset paging | Verified both directions (CMS on Postgres reads MySQL, CMS on MySQL reads Postgres) | EXT-14 |
+| Source never altered; the supplied credential is shown to be unable to write | Verified | EXT-14 |
+| Stable source-id → CMS document mapping; reruns update in place, unchanged rows skipped by hash | Verified | EXT-15 |
+| Rows deleted at the source are unpublished (or kept, per policy) | Verified (unpublish policy) | acceptance "rows deleted" |
+| Schema change (renamed/missing mapped column) pauses the import with an actionable message, content untouched | Verified | EXT-12 |
+| Identifier validation; unsafe mappings refused before connecting | Verified | acceptance "unsafe mapping" |
+| Exact decimals (kept as strings), templates combining columns | Verified | EXT-14 |
+| Run trigger and status: `POST /api/platform/data-sources/:id/run`, `GET /api/platform/data-sources/:id` | Verified | same suite |
+| Scheduled/recurring imports, incremental (changed-since) reads, CDC | Not built (runs are triggered via API) | — |
+| Import into custom content types beyond page/article | Not built | — |
+
 ## Remaining / not built yet
 
 - Review workflows beyond "publish = approve" (multi-step approval).
@@ -73,5 +89,5 @@ not yet part of CI.
   the recommended baseline is one deployment/database per customer.
 - Managed secret store providers (Vault, AWS Secrets Manager); only `env:` today.
 - Engine migration tooling (MySQL ↔ PostgreSQL export/transform/import), full restore drills (EXT-17, EXT-18).
-- External database connectors (Phase 5), controlled write-back (Phase 6).
+- Controlled write-back to external databases (Phase 6); scheduled imports and an admin screen for data sources.
 - Production hosting configuration (Render/Vercel), observability (Sentry, metrics).

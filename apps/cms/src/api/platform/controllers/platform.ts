@@ -1,6 +1,7 @@
 import { getConnector, resolveSecret } from '@gcms/connectors';
 import { SITE_UID, DEST_UID } from '../../../platform/constants';
 import { generateKey, hashKey } from '../../../platform/keys';
+import { requestRun } from '../../../platform/imports';
 import { statusForDocument, retry, syncDocument, diagnostics } from '../../../platform/publishing';
 
 const s = () => (globalThis as any).strapi as any;
@@ -14,6 +15,18 @@ export default {
     ctx.body = { data: d };
   },
   /** Issue new delivery and preview keys. They are returned once and only their hashes are stored. */
+  async runDataSource(ctx: any) {
+    const r = await requestRun(ctx.params.id);
+    if (!r) return ctx.notFound('Data source not found');
+    ctx.status = r.queued ? 202 : 422;
+    ctx.body = { data: r };
+  },
+  async dataSourceStatus(ctx: any) {
+    const ds = await s().db.query('api::data-source.data-source').findOne({ where: { documentId: ctx.params.id } });
+    if (!ds) return ctx.notFound('Data source not found');
+    const { secretRef, runToken, ...rest } = ds;
+    ctx.body = { data: rest };
+  },
   async rotateKeys(ctx: any) {
     const site = await s().db.query(SITE_UID).findOne({ where: { documentId: ctx.params.id } });
     if (!site) return ctx.notFound('Site not found');

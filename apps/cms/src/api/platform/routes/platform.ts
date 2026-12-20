@@ -13,6 +13,8 @@ const route = (method: string, path: string, handler: string) => ({
 export default {
   routes: [
     route('GET', '/health', 'health'),
+    route('POST', '/data-sources/:id/run', 'runDataSource'),
+    route('GET', '/data-sources/:id', 'dataSourceStatus'),
     route('POST', '/sites/:id/rotate-keys', 'rotateKeys'),
     route('GET', '/content/:type/:id/publications', 'publications'),
     route('POST', '/content/:type/:id/sync', 'sync'),

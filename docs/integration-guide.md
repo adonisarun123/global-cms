@@ -134,3 +134,38 @@ page-builder layouts, custom meta. If someone edits a platform-managed post in
 WordPress, the next publication stops with a conflict for review instead of
 overwriting it. An existing WordPress post with the same slug that the platform
 did not create is never taken over silently.
+
+
+## Importing from an existing MySQL/PostgreSQL database (mode C)
+
+The platform can read an existing table or view (for example a service or
+product catalogue) and keep CMS pages in step with it. It never writes to that
+database.
+
+1. Create a read-only database user with `SELECT` on the table or view only.
+2. Put its connection URL in the worker's environment, e.g.
+   `SERVICES_DB_URL=postgres://ro_user:pass@db.example:5432/catalogue`
+   (`mysql://...` for MySQL).
+3. In the admin, create a **Data source**: engine, `secretRef: env:SERVICES_DB_URL`,
+   table/view name, id column, target type (page or article), locale and a
+   field mapping, for example:
+
+   ```json
+   {
+     "title": "name",
+     "slug": "name",
+     "body": { "template": "## {name}\n\n{description}\n\nPrice: {price}" },
+     "seo.metaDescription": "description"
+   }
+   ```
+4. Trigger a run with a Strapi API token:
+   `POST /api/platform/data-sources/<documentId>/run`, then read
+   `GET /api/platform/data-sources/<documentId>` for `runState`,
+   `lastRunStats` and `lastRunMessage`.
+
+Rerunning is safe: each source row maps to one CMS document by its id, unchanged
+rows are skipped, changed rows update the same document. Rows that disappear are
+unpublished (`deletePolicy: unpublish`) or left alone (`keep`). If a mapped
+column is renamed or dropped, the run stops in `paused_schema_change` and
+explains which column is missing and which columns exist; nothing is changed
+until the mapping is fixed.

@@ -1,0 +1,119 @@
+{
+  "kind": "collectionType",
+  "collectionName": "data_sources",
+  "info": {
+    "singularName": "data-source",
+    "pluralName": "data-sources",
+    "displayName": "Data source",
+    "description": "Read-only import from an existing MySQL/PostgreSQL table or view into CMS content. The source stays authoritative for mapped fields; the platform never alters it."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "site": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::site.site"
+    },
+    "engine": {
+      "type": "enumeration",
+      "enum": [
+        "postgres",
+        "mysql"
+      ],
+      "required": true
+    },
+    "secretRef": {
+      "type": "string",
+      "required": true,
+      "private": true
+    },
+    "schemaName": {
+      "type": "string"
+    },
+    "relationName": {
+      "type": "string",
+      "required": true
+    },
+    "idColumn": {
+      "type": "string",
+      "required": true,
+      "default": "id"
+    },
+    "targetContentType": {
+      "type": "enumeration",
+      "enum": [
+        "page",
+        "article"
+      ],
+      "required": true,
+      "default": "page"
+    },
+    "fieldMapping": {
+      "type": "json",
+      "required": true
+    },
+    "locale": {
+      "type": "string",
+      "default": "en"
+    },
+    "autoPublish": {
+      "type": "boolean",
+      "default": false
+    },
+    "deletePolicy": {
+      "type": "enumeration",
+      "enum": [
+        "unpublish",
+        "keep"
+      ],
+      "default": "unpublish"
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "mappingVersion": {
+      "type": "integer",
+      "default": 1
+    },
+    "runState": {
+      "type": "enumeration",
+      "enum": [
+        "idle",
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "paused_schema_change"
+      ],
+      "default": "idle"
+    },
+    "runToken": {
+      "type": "string",
+      "private": true,
+      "configurable": false
+    },
+    "runStartedAt": {
+      "type": "datetime"
+    },
+    "lastRunAt": {
+      "type": "datetime"
+    },
+    "lastRunMessage": {
+      "type": "text"
+    },
+    "lastRunStats": {
+      "type": "json"
+    },
+    "schemaFingerprint": {
+      "type": "string"
+    }
+  }
+}
