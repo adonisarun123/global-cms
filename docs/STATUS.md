@@ -78,6 +78,16 @@ The WordPress e2e runs in CI against a disposable WordPress on both engines.
 | Scheduled/recurring imports, incremental (changed-since) reads, CDC | Not built (runs are triggered via API) | — |
 | Import into custom content types beyond page/article | Not built | — |
 
+## Migration and restore
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| EXT-17 engine migration MySQL ↔ PostgreSQL (`npm run migrate:engine`), row counts compared per content table | Verified in both directions | `tests/acceptance/migration.test.mjs` |
+| Content, locales (incl. non-Latin text), drafts, revisions, publication history, media binaries and delivery keys survive | Verified | same |
+| EXT-18 restored installation: publish reaches the site (generation counters continue), rollback works | Verified | same |
+| Revision no longer depends on the media host (found by the migration test) | Fixed | `serialize.ts` |
+| Backup/restore runbook | Written | `docs/operations.md` |
+
 ## Media
 
 | Capability | Status | Evidence |
@@ -105,6 +115,5 @@ The WordPress e2e runs in CI against a disposable WordPress on both engines.
 - Images inside rich text bodies, galleries; WordPress SEO-plugin fields; page-builder formats.
 - Shared multi-tenant hosting isolation beyond per-organization admin conditions;
   the recommended baseline is one deployment/database per customer.
-- Engine migration tooling (MySQL ↔ PostgreSQL export/transform/import), full restore drills (EXT-17, EXT-18).
 - Controlled write-back to external databases (Phase 6); an admin screen for data sources (they are edited as a normal collection; scheduled runs are built).
 - Production hosting configuration (Render/Vercel), observability (Sentry, metrics).

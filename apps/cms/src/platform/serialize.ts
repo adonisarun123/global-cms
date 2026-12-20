@@ -32,7 +32,11 @@ export function serialize(uid: string, entry: any, site: { documentId: string; s
     base.excerpt = entry.excerpt ?? null;
     base.publishedDate = entry.publishedDate ? new Date(entry.publishedDate).toISOString() : null;
   }
-  const revision = revisionOf(base);
+  // The revision identifies approved content, not where media happens to be served
+  // from: hashing the media URL would change every revision when the CMS host or
+  // storage domain changes (e.g. after migration). The file hash covers the bytes.
+  const cover = base.coverImage as any;
+  const revision = revisionOf({ ...base, coverImage: cover ? { ...cover, url: undefined } : null });
   return {
     ...base,
     revision,

@@ -15,3 +15,4 @@ apps/cms/public/uploads/*
 apps/cms/types/generated/
 .wordpress.local.env
 .admin.local.env
+migration/
