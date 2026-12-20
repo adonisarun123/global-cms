@@ -48,3 +48,6 @@ jobs:
       - run: npm run build
       - run: npm run test:unit
       - run: npm run test:acceptance:${{ matrix.db }}
+      - run: npm run test:e2e:nextjs
+        env:
+          GCMS_DB: ${{ matrix.db }}

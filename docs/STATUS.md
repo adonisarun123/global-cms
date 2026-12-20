@@ -30,6 +30,15 @@ under REPEATABLE READ, a plain read inside the claim transaction fixed the
 snapshot before the row lock was taken, which allowed two workers to claim the
 same publication. All decisions now use locking reads.
 
+## Phase 2: First website integrations
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| `@gcms/delivery-client` TypeScript SDK + webhook signature verification | Verified | acceptance EXT-01, e2e |
+| Next.js 16 reference site (`examples/nextjs-site`): ISR pages, SEO metadata, revision marker, signed revalidation route, draft-mode preview | Verified on both engines | `tests/e2e/nextjs.test.mjs` (publish → verified live, update → new revision verified, preview, withdrawal → 404) |
+| Generic HTTP integration guide (PHP example, webhook contract) | Written | `docs/integration-guide.md` |
+| Website hosting and operational databases stay independent | By design | site only holds a delivery key |
+
 ## Remaining / not built yet
 
 - Review workflows beyond "publish = approve" (multi-step approval).

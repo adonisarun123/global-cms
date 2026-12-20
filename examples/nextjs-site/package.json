@@ -1,0 +1,24 @@
+{
+  "name": "@gcms/example-nextjs-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reference website (connection mode A): renders Global CMS content via the delivery API and revalidates on signed publication events",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@gcms/delivery-client": "0.1.0",
+    "marked": "^15.0.0",
+    "next": "16.5.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "typescript": "^5"
+  }
+}

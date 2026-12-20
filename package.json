@@ -18,7 +18,8 @@
     "test:unit": "npm run test -w @gcms/connectors",
     "test:acceptance:postgres": "GCMS_DB=postgres node --test --test-concurrency=1 tests/acceptance/run.test.mjs",
     "test:acceptance:mysql": "GCMS_DB=mysql node --test --test-concurrency=1 tests/acceptance/run.test.mjs",
-    "test:acceptance": "npm run test:acceptance:postgres && npm run test:acceptance:mysql"
+    "test:acceptance": "npm run test:acceptance:postgres && npm run test:acceptance:mysql",
+    "test:e2e:nextjs": "npm run build -w @gcms/example-nextjs-site && node --test --test-concurrency=1 tests/e2e/nextjs.test.mjs"
   },
   "engines": {
     "node": ">=22"
