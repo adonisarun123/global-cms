@@ -235,3 +235,36 @@ test('an unsafe mapping is refused before any connection is made', async () => {
   assert.ok(r.body.data.problems.some((p) => /relationName/.test(p)));
   assert.ok(r.body.data.problems.some((p) => /slug is required/.test(p)));
 });
+
+test('scheduled imports run on their interval without a manual trigger', async () => {
+  const ds = await P.strapi.documents('api::data-source.data-source').create({
+    data: {
+      name: 'Scheduled articles',
+      site: ids.site,
+      engine: SOURCE,
+      secretRef: 'env:TEST_SRC_URL',
+      relationName: 'services',
+      idColumn: 'id',
+      targetContentType: 'article',
+      fieldMapping: { title: 'name', slug: 'name', body: { template: '{summary}' } },
+      locale: 'en',
+      autoPublish: true,
+      deletePolicy: 'keep',
+      enabled: true,
+      scheduleEverySeconds: 1,
+    },
+  });
+  const first = await waitFor(async () => {
+    const s = (await mgmt('GET', `/data-sources/${ds.documentId}`)).body.data;
+    return s.runState === 'succeeded' ? s : null;
+  }, { label: 'first scheduled run' });
+  assert.equal(first.lastRunStats.created, 2);
+  const second = await waitFor(async () => {
+    const s = (await mgmt('GET', `/data-sources/${ds.documentId}`)).body.data;
+    return s.runState === 'succeeded' && new Date(s.lastRunAt) > new Date(first.lastRunAt) ? s : null;
+  }, { label: 'second scheduled run' });
+  assert.equal(second.lastRunStats.unchanged, 2, 'scheduled reruns are idempotent');
+  const arts = await P.strapi.documents('api::article.article').findMany({ locale: 'en', status: 'published' });
+  assert.equal(arts.length, 2);
+  await P.strapi.documents('api::data-source.data-source').update({ documentId: ds.documentId, data: { enabled: false } });
+});

@@ -104,6 +104,7 @@ export async function startPlatform({ redisUrl, workerToken, extraEnv = {} }) {
     GCMS_LOCALES: 'en,hi',
     GCMS_ALLOW_PRIVATE_DESTINATIONS: 'true',
     GCMS_SCHEDULER_INTERVAL_MS: '250',
+    GCMS_IMPORT_MIN_INTERVAL_S: '1',
     GCMS_RETRY_BASE_MS: '150',
     GCMS_VERIFY_BASE_MS: '150',
     GCMS_MAX_ATTEMPTS: '3',

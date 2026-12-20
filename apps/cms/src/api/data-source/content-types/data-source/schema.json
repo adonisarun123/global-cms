@@ -114,6 +114,10 @@
     },
     "schemaFingerprint": {
       "type": "string"
+    },
+    "scheduleEverySeconds": {
+      "type": "integer",
+      "min": 0
     }
   }
 }

@@ -2,6 +2,7 @@ import { defineApp } from '@strapi/strapi';
 import { registerDocumentMiddleware } from './platform/middleware';
 import { ensureIndexes, tick } from './platform/publishing';
 import { closeQueue } from './platform/queue';
+import { scheduleDueImports } from './platform/imports';
 import { registerAdminRoutes, registerApproveAction } from './platform/admin-routes';
 
 let timer: NodeJS.Timeout | null = null;
@@ -67,6 +68,7 @@ export default defineApp({
         running = true;
         try {
           await tick({ repair: n++ % 20 === 0 });
+          await scheduleDueImports();
         } catch (err: any) {
           strapi.log.warn(`[publishing] scheduler tick failed: ${err?.message}`);
         } finally {

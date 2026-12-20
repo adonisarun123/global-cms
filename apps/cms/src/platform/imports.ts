@@ -215,3 +215,34 @@ export async function completeRun(dataSourceId: string, runToken: string, body: 
   });
   return { state: hadErrors ? 'failed' : 'succeeded', stats };
 }
+
+/* ------------------------------------------------------------- scheduling */
+
+/**
+ * Called from the CMS scheduler. Data sources with `scheduleEverySeconds` run on
+ * that interval. The state change to `queued` is a conditional update, so with
+ * several CMS instances only one of them enqueues a given run. Sources paused by
+ * a schema change wait for a person to fix the mapping and run them manually.
+ */
+export async function scheduleDueImports() {
+  const minInterval = Number(process.env.GCMS_IMPORT_MIN_INTERVAL_S ?? 60);
+  const t = s().db.metadata.get(DS_UID).tableName;
+  const rows = await s().db.connection(t).where('enabled', true).where('schedule_every_seconds', '>', 0).select('id', 'document_id', 'run_state', 'last_run_at', 'run_started_at', 'schedule_every_seconds');
+  let queued = 0;
+  for (const r of rows) {
+    const every = Math.max(minInterval, Number(r.schedule_every_seconds)) * 1000;
+    const last = r.last_run_at ? new Date(r.last_run_at).getTime() : 0;
+    const stuck = r.run_state === 'running' && r.run_started_at && Date.now() - new Date(r.run_started_at).getTime() > RUN_LEASE_MS;
+    const idle = ['idle', 'succeeded', 'failed', null].includes(r.run_state) || stuck;
+    if (!idle || Date.now() - last < every) continue;
+    const n = await s().db.connection(t).where('id', r.id).where((q: any) => q.whereIn('run_state', ['idle', 'succeeded', 'failed', 'running']).orWhereNull('run_state')).where('run_state', r.run_state ?? null).update({ run_state: 'queued' }).catch(() => 0);
+    if (!n) continue;
+    try {
+      await withQueueTimeout(getQueue().add('import', { dataSourceId: r.document_id }, { jobId: `import-${r.document_id}-${Date.now()}` }));
+      queued++;
+    } catch {
+      await s().db.connection(t).where('id', r.id).update({ run_state: r.run_state ?? 'idle' });
+    }
+  }
+  return queued;
+}
