@@ -118,6 +118,9 @@
     "scheduleEverySeconds": {
       "type": "integer",
       "min": 0
+    },
+    "writeBack": {
+      "type": "json"
     }
   }
 }

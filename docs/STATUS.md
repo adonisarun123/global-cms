@@ -78,6 +78,17 @@ The WordPress e2e runs in CI against a disposable WordPress on both engines.
 | Scheduled/recurring imports, incremental (changed-since) reads, CDC | Not built (runs are triggered via API) | — |
 | Import into custom content types beyond page/article | Not built | — |
 
+## Phase 6: Controlled write-back
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| Opt-in per data source; only declared CMS-owned fields; only UPDATE of existing rows; separate write credential | Verified | `tests/acceptance/writeback.test.mjs` |
+| Durable write-back records, executed by the worker in one transaction as compare-and-set (row locked, owned columns must still hold the last agreed value) | Verified both directions (CMS Postgres → MySQL source, CMS MySQL → Postgres source) | same |
+| Field ownership: imports set owned fields only on create; a direct source change is reported as a conflict, never imported over the CMS value | Verified | same |
+| Conflict: nothing written on either side; resolution `accept_source` or `overwrite_source` via `POST /api/platform/data-sources/:id/records/:recordId/resolve` | Verified (overwrite path) | same |
+| Least privilege shown: write user can update only the owned column, cannot delete | Verified | same |
+| Unsafe configurations refused (templates, id column, slug) | Verified | same |
+
 ## Migration and restore
 
 | Capability | Status | Evidence |
@@ -115,5 +126,5 @@ The WordPress e2e runs in CI against a disposable WordPress on both engines.
 - Images inside rich text bodies, galleries; WordPress SEO-plugin fields; page-builder formats.
 - Shared multi-tenant hosting isolation beyond per-organization admin conditions;
   the recommended baseline is one deployment/database per customer.
-- Controlled write-back to external databases (Phase 6); an admin screen for data sources (they are edited as a normal collection; scheduled runs are built).
+- A dedicated admin screen for data sources and write-back conflicts (today: the Data source / Write-back collections in the admin plus the management API).
 - Production hosting configuration (Render/Vercel), observability (Sentry, metrics).

@@ -52,4 +52,12 @@ export class CmsClient {
   importComplete(dataSourceId: string, runToken: string, body: { seenIds: string[]; fingerprint: string; totals: Record<string, number>; errorSamples?: string[] }) {
     return this.call<any>(`/${encodeURIComponent(dataSourceId)}/complete`, { runToken, ...body }, '/api/internal/imports');
   }
+
+  writebackClaim(id: string) {
+    return this.call<any>(`/${encodeURIComponent(id)}/claim`, {}, '/api/internal/writebacks');
+  }
+
+  writebackReport(id: string, leaseToken: string, result: Record<string, unknown>) {
+    return this.call<any>(`/${encodeURIComponent(id)}/report`, { leaseToken, result }, '/api/internal/writebacks');
+  }
 }

@@ -3,6 +3,7 @@ import { hostname } from 'node:os';
 import { CmsClient } from './cms-client';
 import { processJob, type JobData } from './processor';
 import { runImport } from './run-import';
+import { runWriteback } from './run-writeback';
 
 export { processJob, CmsClient, runImport };
 
@@ -37,7 +38,9 @@ export function startWorker(opts: StartOptions) {
   const worker = new Worker<JobData>(
     QUEUE_NAME,
     async (job) =>
-      job.name === 'import'
+      job.name === 'writeback'
+        ? runWriteback((job.data as any).writebackId, { cms, env: opts.env ?? process.env, log })
+        : job.name === 'import'
         ? runImport((job.data as any).dataSourceId, { cms, env: opts.env ?? process.env, log })
         : processJob(job.name === 'verify' ? 'verify' : 'deliver', job.data, { cms, workerId, env: opts.env, log }),
     { connection: redisConnection(opts.redisUrl), concurrency: opts.concurrency ?? 5 },

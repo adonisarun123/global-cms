@@ -3,6 +3,7 @@ import { PUBLISHABLE } from './constants';
 import { normalizeSlug } from './serialize';
 import { syncDocument } from './publishing';
 import { assertPublishAllowed, recordPublished } from './review';
+import { onPublished } from './writeback';
 
 const s = () => (globalThis as any).strapi as any;
 
@@ -35,6 +36,11 @@ export function registerDocumentMiddleware(strapi: any) {
           await recordPublished(uid, documentId);
         } catch (err: any) {
           strapi.log.warn(`[review] could not record published revision for ${documentId}: ${err?.message}`);
+        }
+        try {
+          await onPublished(uid, documentId);
+        } catch (err: any) {
+          strapi.log.warn(`[writeback] could not record write-back for ${documentId}: ${err?.message}`);
         }
       }
     }

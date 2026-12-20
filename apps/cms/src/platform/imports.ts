@@ -35,8 +35,40 @@ export function validateMapping(ds: any): string[] {
     if (!MAPPABLE[ds.targetContentType]?.includes(field)) errs.push(`fieldMapping.${field} is not a mappable ${ds.targetContentType} field`);
     for (const c of columnsOf(spec)) if (!IDENT.test(c)) errs.push(`fieldMapping.${field} references invalid column "${c}"`);
   }
+  errs.push(...validateWriteBack(ds));
   return errs;
 }
+
+/**
+ * Controlled write-back (mode E). `writeBack = { enabled, secretRef, fields: ["seo.metaDescription"] }`.
+ * Each listed CMS field must be mapped to a single plain column (not a template,
+ * not the id column, not the slug). Those fields become CMS-owned: imports set
+ * them only when creating content, and publishing writes them back.
+ */
+export function ownedFields(ds: any): Record<string, string> {
+  const wb = ds?.writeBack;
+  if (!wb?.enabled || !Array.isArray(wb.fields)) return {};
+  const out: Record<string, string> = {};
+  for (const f of wb.fields) if (typeof ds.fieldMapping?.[f] === 'string') out[f] = ds.fieldMapping[f];
+  return out;
+}
+
+export function validateWriteBack(ds: any): string[] {
+  const wb = ds?.writeBack;
+  if (!wb || !wb.enabled) return [];
+  const errs: string[] = [];
+  if (typeof wb.secretRef !== 'string' || !wb.secretRef) errs.push('writeBack.secretRef is required (a separate credential with UPDATE on the owned columns only)');
+  if (!Array.isArray(wb.fields) || !wb.fields.length) errs.push('writeBack.fields must list the CMS fields to write back');
+  for (const f of wb.fields ?? []) {
+    const col = ds.fieldMapping?.[f];
+    if (typeof col !== 'string') errs.push(`writeBack field ${f} must be mapped to a single column (templates cannot be written back)`);
+    else if (col === ds.idColumn) errs.push(`writeBack field ${f} maps to the id column, which is never written`);
+    if (f === 'slug') errs.push('slug cannot be written back');
+  }
+  return errs;
+}
+
+export const norm = (v: any): string | null => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString() : String(v));
 
 function columnsOf(spec: any): string[] {
   if (typeof spec === 'string') return [spec];
@@ -140,14 +172,31 @@ export async function applyBatch(dataSourceId: string, runToken: string, rows: A
   if (!ds) return { ignored: true };
   const uid = TARGET[ds.targetContentType];
   const locale = ds.locale ?? 'en';
-  const stats = { created: 0, updated: 0, unchanged: 0, errors: [] as string[] };
+  const stats = { created: 0, updated: 0, unchanged: 0, errors: [] as string[], conflicts: [] as string[] };
   for (const row of rows) {
     const sourceRecordId = String(row[ds.idColumn]);
     const recordKey = `${ds.documentId}|${sourceRecordId}`;
     try {
-      const data = mapRow(ds, row);
+      const full = mapRow(ds, row);
+      const owned = ownedFields(ds);
+      const data: Record<string, any> = { ...full, ...(full.seo ? { seo: { ...full.seo } } : {}) };
+      for (const f of Object.keys(owned)) {
+        if (f.startsWith('seo.')) delete data.seo?.[f.slice(4)];
+        else delete data[f];
+      }
       const hash = revisionOf({ data, mappingVersion: ds.mappingVersion ?? 1 });
       const rec = await s().db.query(SR_UID).findOne({ where: { recordKey } });
+      // CMS-owned columns: a change made directly in the source is a conflict, never silently imported.
+      let conflict: string | null = rec?.conflict ?? null;
+      if (rec && Object.keys(owned).length) {
+        const synced = rec.syncedValues ?? {};
+        const changed = Object.values(owned).filter((c) => c in synced && norm(row[c]) !== synced[c]);
+        if (changed.length && !conflict) {
+          conflict = `Source changed CMS-owned column(s) ${changed.join(', ')} outside the platform; resolve before writing back.`;
+          stats.conflicts.push(`row ${sourceRecordId}: ${conflict}`);
+        }
+        if (conflict !== (rec.conflict ?? null)) await s().db.query(SR_UID).update({ where: { id: rec.id }, data: { conflict } });
+      }
       const docs = s().documents(uid);
       const exists = rec?.contentDocumentId ? await docs.findOne({ documentId: rec.contentDocumentId, locale }) : null;
       if (rec && exists && rec.contentHash === hash && !rec.deleted) {
@@ -157,16 +206,26 @@ export async function applyBatch(dataSourceId: string, runToken: string, rows: A
       }
       let documentId: string;
       if (exists) {
-        await docs.update({ documentId: rec.contentDocumentId, locale, data });
+        // Keep CMS-owned values as they are in the CMS (components are replaced as a whole on update).
+        const current = Object.keys(owned).length ? await docs.findOne({ documentId: rec.contentDocumentId, locale, populate: { seo: true } }) : null;
+        const payload: Record<string, any> = { ...data, ...(data.seo ? { seo: { ...data.seo } } : {}) };
+        for (const f of Object.keys(owned)) {
+          if (f.startsWith('seo.')) {
+            const { id: _id, ...currentSeo } = current?.seo ?? {};
+            payload.seo = { ...currentSeo, ...(payload.seo ?? {}), [f.slice(4)]: current?.seo?.[f.slice(4)] ?? null };
+          } else payload[f] = current?.[f] ?? null;
+        }
+        await docs.update({ documentId: rec.contentDocumentId, locale, data: payload });
         documentId = rec.contentDocumentId;
         stats.updated++;
       } else {
-        const created = await docs.create({ locale, data: { ...data, site: ds.site?.documentId } });
+        const created = await docs.create({ locale, data: { ...full, site: ds.site?.documentId } });
         documentId = created.documentId;
         stats.created++;
       }
       if (ds.autoPublish) await docs.publish({ documentId, locale });
-      const recData = { contentDocumentId: documentId, contentHash: hash, mappingVersion: ds.mappingVersion ?? 1, deleted: false, lastSeenAt: new Date() };
+      const recData: any = { contentDocumentId: documentId, contentHash: hash, mappingVersion: ds.mappingVersion ?? 1, deleted: false, lastSeenAt: new Date() };
+      if (!exists && Object.keys(owned).length) recData.syncedValues = Object.fromEntries(Object.values(owned).map((c) => [c, norm(row[c])]));
       if (rec) await s().db.query(SR_UID).update({ where: { id: rec.id }, data: recData });
       else
         await s()
@@ -210,7 +269,7 @@ export async function completeRun(dataSourceId: string, runToken: string, body: 
       lastRunAt: new Date(),
       lastRunStats: stats,
       schemaFingerprint: body.fingerprint,
-      lastRunMessage: hadErrors ? `Completed with ${body.totals.errors} row error(s): ${(body.errorSamples ?? []).join(' | ').slice(0, 1500)}` : `Imported: ${JSON.stringify(stats)}`,
+      lastRunMessage: Number(body.totals?.conflicts ?? 0) > 0 && !hadErrors ? `Imported with ${body.totals.conflicts} write-back conflict(s): ${(body.errorSamples ?? []).join(' | ').slice(0, 1500)}` : hadErrors ? `Completed with ${body.totals.errors} row error(s): ${(body.errorSamples ?? []).join(' | ').slice(0, 1500)}` : `Imported: ${JSON.stringify(stats)}`,
     },
   });
   return { state: hadErrors ? 'failed' : 'succeeded', stats };

@@ -1,0 +1,72 @@
+{
+  "kind": "collectionType",
+  "collectionName": "gcms_writebacks",
+  "info": {
+    "singularName": "writeback",
+    "pluralName": "writebacks",
+    "displayName": "Write-back",
+    "description": "Durable request to write CMS-owned fields back to an external database row (controlled write-back, mode E)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "dataSourceDocumentId": {
+      "type": "string",
+      "required": true
+    },
+    "sourceRecordId": {
+      "type": "string",
+      "required": true
+    },
+    "contentUid": {
+      "type": "string"
+    },
+    "contentDocumentId": {
+      "type": "string"
+    },
+    "values": {
+      "type": "json"
+    },
+    "expected": {
+      "type": "json"
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": [
+        "queued",
+        "running",
+        "applied",
+        "conflict",
+        "failed",
+        "skipped"
+      ],
+      "default": "queued",
+      "required": true
+    },
+    "attempts": {
+      "type": "integer",
+      "default": 0
+    },
+    "lastError": {
+      "type": "text"
+    },
+    "current": {
+      "type": "json"
+    },
+    "leaseToken": {
+      "type": "string",
+      "private": true
+    },
+    "leaseUntil": {
+      "type": "datetime"
+    },
+    "dispatchedAt": {
+      "type": "datetime"
+    },
+    "appliedAt": {
+      "type": "datetime"
+    }
+  }
+}

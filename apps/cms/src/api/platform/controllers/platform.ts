@@ -3,6 +3,7 @@ import { SITE_UID, DEST_UID } from '../../../platform/constants';
 import { generateKey, hashKey } from '../../../platform/keys';
 import { requestRun } from '../../../platform/imports';
 import { listRevisions, rollback } from '../../../platform/review';
+import { listWritebacks, resolveConflict } from '../../../platform/writeback';
 import { statusForDocument, retry, syncDocument, diagnostics } from '../../../platform/publishing';
 
 const s = () => (globalThis as any).strapi as any;
@@ -26,7 +27,18 @@ export default {
     const ds = await s().db.query('api::data-source.data-source').findOne({ where: { documentId: ctx.params.id } });
     if (!ds) return ctx.notFound('Data source not found');
     const { secretRef, runToken, ...rest } = ds;
+    if (rest.writeBack?.secretRef) rest.writeBack = { ...rest.writeBack, secretRef: '[set]' };
     ctx.body = { data: rest };
+  },
+  async writebacks(ctx: any) {
+    ctx.body = { data: await listWritebacks(ctx.params.id) };
+  },
+  async resolveWriteback(ctx: any) {
+    const r = (ctx.request.body ?? {}).resolution;
+    if (!['accept_source', 'overwrite_source'].includes(r)) return ctx.badRequest('resolution must be accept_source or overwrite_source');
+    const out = await resolveConflict(ctx.params.id, ctx.params.recordId, r);
+    if (!out) return ctx.notFound('Source record not found');
+    ctx.body = { data: out };
   },
   async rotateKeys(ctx: any) {
     const site = await s().db.query(SITE_UID).findOne({ where: { documentId: ctx.params.id } });

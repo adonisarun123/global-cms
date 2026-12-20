@@ -1,5 +1,6 @@
 import { claim, report, tick } from '../../../platform/publishing';
 import { claimRun, applyBatch, failRun, completeRun } from '../../../platform/imports';
+import { claimWriteback, reportWriteback } from '../../../platform/writeback';
 
 export default {
   async claim(ctx: any) {
@@ -8,6 +9,13 @@ export default {
   },
   async report(ctx: any) {
     ctx.body = await report(String(ctx.params.id), ctx.request.body ?? {});
+  },
+  async writebackClaim(ctx: any) {
+    ctx.body = await claimWriteback(String(ctx.params.id));
+  },
+  async writebackReport(ctx: any) {
+    const b = ctx.request.body ?? {};
+    ctx.body = await reportWriteback(String(ctx.params.id), b.leaseToken, b.result ?? {});
   },
   async importClaim(ctx: any) {
     ctx.body = await claimRun(String(ctx.params.id));

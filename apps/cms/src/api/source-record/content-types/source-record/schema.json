@@ -48,6 +48,12 @@
     },
     "lastSeenAt": {
       "type": "datetime"
+    },
+    "syncedValues": {
+      "type": "json"
+    },
+    "conflict": {
+      "type": "text"
     }
   }
 }

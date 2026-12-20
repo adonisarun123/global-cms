@@ -15,6 +15,8 @@ export default {
     route('GET', '/health', 'health'),
     route('POST', '/data-sources/:id/run', 'runDataSource'),
     route('GET', '/data-sources/:id', 'dataSourceStatus'),
+    route('GET', '/data-sources/:id/writebacks', 'writebacks'),
+    route('POST', '/data-sources/:id/records/:recordId/resolve', 'resolveWriteback'),
     route('POST', '/sites/:id/rotate-keys', 'rotateKeys'),
     route('GET', '/content/:type/:id/publications', 'publications'),
     route('POST', '/content/:type/:id/sync', 'sync'),

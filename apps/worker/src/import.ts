@@ -104,7 +104,7 @@ async function mysqlReader(url: string, src: ImportSource): Promise<Reader> {
 }
 
 export interface ImportCallbacks {
-  batch(rows: Record<string, any>[]): Promise<{ created?: number; updated?: number; unchanged?: number; errors?: string[] }>;
+  batch(rows: Record<string, any>[]): Promise<{ created?: number; updated?: number; unchanged?: number; errors?: string[]; conflicts?: string[] }>;
 }
 
 export async function readSource(src: ImportSource, env: NodeJS.ProcessEnv, cb: ImportCallbacks) {
@@ -126,7 +126,7 @@ export async function readSource(src: ImportSource, env: NodeJS.ProcessEnv, cb: 
     }
     const fingerprint = createHash('sha256').update(present.join(',')).digest('hex').slice(0, 32);
     const seenIds: string[] = [];
-    const totals = { rows: 0, created: 0, updated: 0, unchanged: 0, errors: 0 };
+    const totals = { rows: 0, created: 0, updated: 0, unchanged: 0, errors: 0, conflicts: 0 };
     const errorSamples: string[] = [];
     let after: any = null;
     for (;;) {
@@ -143,7 +143,8 @@ export async function readSource(src: ImportSource, env: NodeJS.ProcessEnv, cb: 
       totals.updated += res.updated ?? 0;
       totals.unchanged += res.unchanged ?? 0;
       totals.errors += res.errors?.length ?? 0;
-      errorSamples.push(...(res.errors ?? []).slice(0, 5));
+      totals.conflicts += res.conflicts?.length ?? 0;
+      errorSamples.push(...(res.errors ?? []).slice(0, 5), ...(res.conflicts ?? []).slice(0, 5));
       for (const r of plain) seenIds.push(String(r[src.idColumn]));
       after = rows[rows.length - 1][src.idColumn];
       if (rows.length < BATCH) break;
