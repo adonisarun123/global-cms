@@ -18,7 +18,7 @@ export default {
   async runDataSource(ctx: any) {
     const r = await requestRun(ctx.params.id);
     if (!r) return ctx.notFound('Data source not found');
-    ctx.status = r.queued ? 202 : 422;
+    ctx.status = r.queued ? 202 : (r as any).unavailable ? 503 : 422;
     ctx.body = { data: r };
   },
   async dataSourceStatus(ctx: any) {

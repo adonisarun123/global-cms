@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createId } from '@paralleldrive/cuid2';
 import { revisionOf, normalizeSlug } from './serialize';
-import { getQueue } from './queue';
+import { getQueue, withQueueTimeout } from './queue';
 
 /**
  * External data import (architecture §6 mode C, delivery phase 5).
@@ -81,7 +81,12 @@ export async function requestRun(dataSourceId: string) {
     return { queued: false, problems };
   }
   await s().db.query(DS_UID).update({ where: { id: ds.id }, data: { runState: 'queued' } });
-  await getQueue().add('import', { dataSourceId }, { jobId: `import-${dataSourceId}-${Date.now()}` });
+  try {
+    await withQueueTimeout(getQueue().add('import', { dataSourceId }, { jobId: `import-${dataSourceId}-${Date.now()}` }));
+  } catch (err: any) {
+    await s().db.query(DS_UID).update({ where: { id: ds.id }, data: { runState: ds.runState ?? 'idle' } });
+    return { queued: false, problems: [`Could not queue the run: ${err?.message}`], unavailable: true };
+  }
   return { queued: true };
 }
 

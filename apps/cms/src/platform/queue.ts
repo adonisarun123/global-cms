@@ -34,3 +34,18 @@ export async function closeQueue() {
   if (queue) await queue.close();
   queue = null;
 }
+
+/**
+ * BullMQ waits for the Redis connection to become ready before running a
+ * command, which would hang a publish request for as long as Redis is down.
+ * Queue calls are bounded instead: on timeout the durable intent simply stays
+ * undispatched and the scheduler retries.
+ */
+export function withQueueTimeout<T>(p: Promise<T>, ms = Number(process.env.GCMS_QUEUE_TIMEOUT_MS ?? 2000)): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const t = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`queue unavailable (no response from Redis within ${ms} ms)`)), ms);
+  });
+  p.catch(() => {});
+  return Promise.race([p, t]).finally(() => clearTimeout(timer)) as Promise<T>;
+}

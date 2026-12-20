@@ -4,8 +4,14 @@
 # an Application Password. Writes credentials to .wordpress.local.env (gitignored).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NET=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' global-cms-wordpress-1)
-WP="docker run --rm --user 33:33 --network $NET --volumes-from global-cms-wordpress-1 -e WORDPRESS_DB_HOST=wordpress-db -e WORDPRESS_DB_USER=wp -e WORDPRESS_DB_PASSWORD=wp -e WORDPRESS_DB_NAME=wordpress wordpress:cli"
+CID=$(docker compose --profile wordpress ps -q wordpress)
+[ -n "$CID" ] || { echo "WordPress container is not running (npm run wordpress:up)"; exit 1; }
+for i in $(seq 1 60); do
+  curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ | grep -qE '^(200|302|301)$' && break
+  sleep 2
+done
+NET=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$CID")
+WP="docker run --rm --user 33:33 --network $NET --volumes-from $CID -e WORDPRESS_DB_HOST=wordpress-db -e WORDPRESS_DB_USER=wp -e WORDPRESS_DB_PASSWORD=wp -e WORDPRESS_DB_NAME=wordpress wordpress:cli"
 ADMIN_PASS=$(openssl rand -hex 12)
 if ! $WP wp core is-installed >/dev/null 2>&1; then
   $WP wp core install --url=http://127.0.0.1:8080 --title="GCMS Test WP" --admin_user=admin --admin_password="$ADMIN_PASS" --admin_email=admin@example.test --skip-email

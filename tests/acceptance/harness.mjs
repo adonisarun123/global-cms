@@ -144,3 +144,39 @@ export async function waitFor(fn, { timeout = 20000, interval = 150, label = 'co
   }
   throw new Error(`Timed out waiting for ${label}`);
 }
+
+/** TCP proxy in front of Redis so a test can simulate a Redis outage and recovery. */
+export async function startRedisProxy(targetUrl) {
+  const net = await import('node:net');
+  const t = new URL(targetUrl);
+  const sockets = new Set();
+  let down = false;
+  const server = net.createServer((client) => {
+    if (down) return client.destroy();
+    const upstream = net.connect(Number(t.port || 6379), t.hostname);
+    sockets.add(client).add(upstream);
+    const drop = () => {
+      client.destroy();
+      upstream.destroy();
+      sockets.delete(client);
+      sockets.delete(upstream);
+    };
+    client.on('error', drop).on('close', drop);
+    upstream.on('error', drop).on('close', drop);
+    client.pipe(upstream).pipe(client);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `redis://127.0.0.1:${server.address().port}${t.pathname}`;
+  return {
+    url,
+    cut() {
+      down = true;
+      for (const s of sockets) s.destroy();
+      sockets.clear();
+    },
+    restore() {
+      down = false;
+    },
+    close: () => new Promise((r) => server.close(r)),
+  };
+}

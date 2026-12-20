@@ -16,11 +16,11 @@
     "dev:cms": "npm run develop -w @gcms/cms",
     "dev:worker": "npm run dev -w @gcms/worker",
     "test:unit": "npm run test -w @gcms/connectors",
-    "test:acceptance:postgres": "GCMS_DB=postgres node --test --test-concurrency=1 tests/acceptance/run.test.mjs tests/acceptance/import.test.mjs",
-    "test:acceptance:mysql": "GCMS_DB=mysql node --test --test-concurrency=1 tests/acceptance/run.test.mjs tests/acceptance/import.test.mjs",
+    "test:acceptance:postgres": "GCMS_DB=postgres node --test --test-concurrency=1 tests/acceptance/run.test.mjs tests/acceptance/import.test.mjs tests/acceptance/outage.test.mjs",
+    "test:acceptance:mysql": "GCMS_DB=mysql node --test --test-concurrency=1 tests/acceptance/run.test.mjs tests/acceptance/import.test.mjs tests/acceptance/outage.test.mjs",
     "test:acceptance": "npm run test:acceptance:postgres && npm run test:acceptance:mysql",
     "test:e2e:nextjs": "npm run build -w @gcms/example-nextjs-site && node --test --test-concurrency=1 tests/e2e/nextjs.test.mjs",
-    "wordpress:up": "docker compose --profile wordpress up -d wordpress-db wordpress && sleep 20 && ./scripts/wordpress-local-setup.sh",
+    "wordpress:up": "docker compose --profile wordpress up -d wordpress-db wordpress && ./scripts/wordpress-local-setup.sh",
     "test:e2e:wordpress": "node --test --test-concurrency=1 tests/e2e/wordpress.test.mjs"
   },
   "engines": {

@@ -43,5 +43,15 @@ export function startWorker(opts: StartOptions) {
     { connection: redisConnection(opts.redisUrl), concurrency: opts.concurrency ?? 5 },
   );
   worker.on('failed', (job, err) => log('job failed', { jobId: job?.id, error: err.message }));
+  // Redis connection errors: BullMQ reconnects by itself; log once per outage instead of flooding stderr.
+  let redisDown = false;
+  worker.on('error', (err) => {
+    if (!redisDown) log('queue connection error; reconnecting', { error: err.message });
+    redisDown = true;
+  });
+  worker.on('ready' as any, () => {
+    if (redisDown) log('queue connection restored');
+    redisDown = false;
+  });
   return worker;
 }

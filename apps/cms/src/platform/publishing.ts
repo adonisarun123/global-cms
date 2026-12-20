@@ -3,7 +3,7 @@ import { createId } from '@paralleldrive/cuid2';
 import { getConnector, supportsContentType } from '@gcms/connectors';
 import { PUBLISHABLE, PUB_UID, LINK_UID, DEST_UID, SITE_UID, settings } from './constants';
 import { serialize } from './serialize';
-import { getQueue } from './queue';
+import { getQueue, withQueueTimeout } from './queue';
 
 /**
  * Durable publishing core (architecture §10).
@@ -249,7 +249,7 @@ export async function dispatchDue(limit = 100) {
     const kind = state === 'accepted' || state === 'awaiting_visibility' ? 'verify' : 'deliver';
     const n = kind === 'verify' ? r[c('verifyAttempts')] : r[c('attempts')];
     try {
-      await getQueue().add(kind, { publicationId: r.document_id }, { jobId: `${kind}-${r.document_id}-${n}` });
+      await withQueueTimeout(getQueue().add(kind, { publicationId: r.document_id }, { jobId: `${kind}-${r.document_id}-${n}` }));
       await s().db.connection(t).where('id', r.id).update({ [c('dispatchedAt')]: now() });
       dispatched++;
     } catch (err: any) {
@@ -564,7 +564,7 @@ export async function diagnostics() {
   const oldestPendingSeconds = oldest?.at ? Math.round((Date.now() - new Date(oldest.at).getTime()) / 1000) : 0;
   let queue: Record<string, number> | { error: string };
   try {
-    queue = await getQueue().getJobCounts('waiting', 'active', 'delayed', 'failed', 'completed');
+    queue = await withQueueTimeout(getQueue().getJobCounts('waiting', 'active', 'delayed', 'failed', 'completed'));
   } catch (err: any) {
     queue = { error: err?.message ?? 'queue unavailable' };
   }
