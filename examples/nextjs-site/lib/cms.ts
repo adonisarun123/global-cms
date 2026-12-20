@@ -26,5 +26,6 @@ export function metadataFor(item: ContentItem): Metadata {
     alternates: item.seo?.canonicalUrl ? { canonical: item.seo.canonicalUrl } : undefined,
     robots: item.seo?.noIndex ? { index: false, follow: false } : undefined,
     other: { 'gcms-revision': item.revision },
+    openGraph: item.coverImage ? { images: [{ url: item.coverImage.url, alt: item.coverImage.alternativeText ?? undefined }] } : undefined,
   };
 }

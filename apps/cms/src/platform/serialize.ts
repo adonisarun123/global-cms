@@ -25,6 +25,7 @@ export function serialize(uid: string, entry: any, site: { documentId: string; s
           noIndex: entry.seo.noIndex ?? false,
         }
       : null,
+    coverImage: mediaOf(entry.coverImage),
     site: { id: site.documentId, siteKey: site.siteKey },
   };
   if (type === 'article') {
@@ -55,4 +56,24 @@ function canonical(v: unknown): string {
 /** Slugs are compared in normalized form (Unicode NFC, lower case). */
 export function normalizeSlug(slug: string): string {
   return slug.normalize('NFC').trim().toLowerCase();
+}
+
+/**
+ * Media in the contract: absolute URL (local uploads are prefixed with
+ * GCMS_MEDIA_BASE_URL or the server URL), plus the content hash so a change of
+ * file is a change of revision and destinations can de-duplicate uploads.
+ */
+export function mediaOf(file: any) {
+  if (!file || !file.url) return null;
+  const strapi = (globalThis as any).strapi;
+  const base = (process.env.GCMS_MEDIA_BASE_URL ?? strapi?.config?.get?.('server.url') ?? '').replace(/\/$/, '');
+  return {
+    url: /^https?:\/\//.test(file.url) ? file.url : `${base}${file.url}`,
+    alternativeText: file.alternativeText ?? null,
+    width: file.width ?? null,
+    height: file.height ?? null,
+    mime: file.mime ?? null,
+    hash: file.hash ?? null,
+    name: file.name ?? null,
+  };
 }

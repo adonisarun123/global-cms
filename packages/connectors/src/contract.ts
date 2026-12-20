@@ -37,6 +37,17 @@ export interface ConnectorCapabilities {
   notes: string[];
 }
 
+export interface MediaRef {
+  url: string;
+  alternativeText: string | null;
+  width: number | null;
+  height: number | null;
+  mime: string | null;
+  /** Content hash of the file: same hash, same bytes. */
+  hash: string | null;
+  name: string | null;
+}
+
 /** The serialized, approved revision that is delivered. Never a live draft. */
 export interface ContentSnapshot {
   id: string; // stable platform document id
@@ -55,6 +66,7 @@ export interface ContentSnapshot {
     canonicalUrl?: string | null;
     noIndex?: boolean | null;
   } | null;
+  coverImage?: MediaRef | null;
   site: { id: string; siteKey: string };
   publishedAt: string | null;
   updatedAt: string | null;

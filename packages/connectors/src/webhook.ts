@@ -66,7 +66,7 @@ export const webhookConnector: Connector = {
       contentTypes: Array.isArray(config?.contentTypes) && config.contentTypes.length ? config.contentTypes : '*',
       fields: { supported: ['title', 'slug', 'body', 'excerpt', 'publishedDate', 'seo'], unsupported: [] },
       locales: true,
-      media: false,
+      media: true,
       preview: false,
       verification: config?.verifyUrlTemplate ? 'full' : 'configurable',
       conflictDetection: false,

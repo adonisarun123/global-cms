@@ -29,6 +29,10 @@ export default async function Page({ params }: Props) {
   return (
     <article>
       <h1>{page.title}</h1>
+      {page.coverImage && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={page.coverImage.url} alt={page.coverImage.alternativeText ?? ''} width={page.coverImage.width ?? undefined} height={page.coverImage.height ?? undefined} />
+      )}
       <div dangerouslySetInnerHTML={{ __html: renderMarkdown(page.body) }} />
     </article>
   );

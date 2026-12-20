@@ -41,7 +41,7 @@ export const nextjsConnector: Connector = {
       contentTypes: Object.keys(routes),
       fields: { supported: ['title', 'slug', 'body', 'excerpt', 'publishedDate', 'seo'], unsupported: [] },
       locales: true,
-      media: false,
+      media: true,
       preview: true,
       verification: 'full',
       conflictDetection: false,

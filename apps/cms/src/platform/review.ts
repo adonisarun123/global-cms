@@ -22,7 +22,7 @@ export const APPROVE_ACTION = 'api::gcms-approve';
 type Any = any;
 
 async function draftOf(uid: string, documentId: string, locale: string) {
-  return s().documents(uid).findOne({ documentId, locale, status: 'draft', populate: { seo: true, site: true } });
+  return s().documents(uid).findOne({ documentId, locale, status: 'draft', populate: { seo: true, coverImage: true, site: true } });
 }
 
 async function siteOf(entry: Any) {
@@ -42,7 +42,7 @@ export async function draftRevision(uid: string, documentId: string, locale: str
 export async function recordPublished(uid: string, documentId: string, opts: { userId?: number; rolledBackFrom?: string } = {}) {
   const locales: string[] = (await s().plugin('i18n').service('locales').find()).map((l: Any) => l.code);
   for (const locale of locales) {
-    const pub = await s().documents(uid).findOne({ documentId, locale, status: 'published', populate: { seo: true, site: true } });
+    const pub = await s().documents(uid).findOne({ documentId, locale, status: 'published', populate: { seo: true, coverImage: true, site: true } });
     if (!pub?.site) continue;
     const site = await s().db.query(SITE_UID).findOne({ where: { documentId: pub.site.documentId } });
     const snap = serialize(uid, pub, site);
@@ -63,7 +63,7 @@ export async function recordPublished(uid: string, documentId: string, opts: { u
 
 export async function listRevisions(uid: string, documentId: string, locale: string) {
   const rows = await s().db.query(REV_UID).findMany({ where: { contentUid: uid, contentDocumentId: documentId, contentLocale: locale }, orderBy: { id: 'desc' } });
-  const current = await s().documents(uid).findOne({ documentId, locale, status: 'published', populate: { seo: true, site: true } });
+  const current = await s().documents(uid).findOne({ documentId, locale, status: 'published', populate: { seo: true, coverImage: true, site: true } });
   let currentRev: string | null = null;
   if (current?.site) currentRev = serialize(uid, current, await s().db.query(SITE_UID).findOne({ where: { documentId: current.site.documentId } })).revision as string;
   return rows.map((r: Any) => ({
@@ -76,8 +76,15 @@ export async function listRevisions(uid: string, documentId: string, locale: str
   }));
 }
 
-function fieldsFromSnapshot(uid: string, snap: Any) {
+async function fieldsFromSnapshot(uid: string, snap: Any) {
   const data: Any = { title: snap.title, slug: snap.slug, body: snap.body, seo: snap.seo ? { ...snap.seo } : null };
+  if (snap.coverImage?.hash) {
+    const file = await s().db.query('plugin::upload.file').findOne({ where: { hash: snap.coverImage.hash } });
+    if (!file) throw new errors.ApplicationError(`The image used by this version (${snap.coverImage.name ?? snap.coverImage.hash}) was deleted from the media library; it cannot be restored.`);
+    data.coverImage = file.id;
+  } else {
+    data.coverImage = null;
+  }
   if (PUBLISHABLE[uid] === 'article') {
     data.excerpt = snap.excerpt;
     data.publishedDate = snap.publishedDate ? snap.publishedDate.slice(0, 10) : null;
@@ -91,7 +98,7 @@ export async function rollback(uid: string, documentId: string, locale: string, 
   if (!rec) throw new errors.NotFoundError(`Revision ${revision} was never published for this ${PUBLISHABLE[uid]} (${locale}).`);
   const before = await listRevisions(uid, documentId, locale);
   const fromRev = before.find((r: Any) => r.current)?.revision ?? null;
-  await s().documents(uid).update({ documentId, locale, data: fieldsFromSnapshot(uid, rec.snapshot) });
+  await s().documents(uid).update({ documentId, locale, data: await fieldsFromSnapshot(uid, rec.snapshot) });
   await s().documents(uid).publish({ documentId, locale });
   const after = await draftRevision(uid, documentId, locale);
   if (after?.revision !== revision) {

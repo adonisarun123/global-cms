@@ -3,7 +3,7 @@ import { ConnectorError, classifyStatus } from './contract';
 export interface HttpOptions {
   method?: string;
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Uint8Array;
   timeoutMs?: number;
 }
 
@@ -21,7 +21,7 @@ export async function http(url: string, opts: HttpOptions = {}): Promise<Respons
     return await fetch(url, {
       method: opts.method ?? 'GET',
       headers: opts.headers,
-      body: opts.body,
+      body: opts.body as any,
       signal: controller.signal,
       redirect: 'manual',
     });

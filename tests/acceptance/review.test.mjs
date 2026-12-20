@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { ENGINE, root, resetDatabase, flushRedis, startMockSite, startPlatform, waitFor } from './harness.mjs';
+import { ENGINE, root, resetDatabase, flushRedis, startMockSite, startPlatform, waitFor, uploadTestImage } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
 const { verifyWebhookSignature } = require(path.join(root, 'packages/delivery-client/dist/webhook.js'));
@@ -210,4 +210,30 @@ test(`[${ENGINE}] admin publishing API is scoped to the user's organizations`, a
   assert.equal((await as('writer', 'GET', `/gcms/content/page/${p.documentId}?locale=en`)).status, 403);
   assert.equal((await as('writer', 'POST', `/gcms/content/page/${p.documentId}/request-review`, { locale: 'en' })).status, 403);
   assert.ok([401, 403].includes((await fetch(`${P.cmsUrl}/gcms/content/page/${p.documentId}`)).status));
+});
+
+test(`[${ENGINE}] cover images are part of the contract and the revision, and survive rollback`, async () => {
+  const img1 = await uploadTestImage(P.strapi, { alt: 'Reception desk', color: [200, 30, 30] });
+  const img2 = await uploadTestImage(P.strapi, { alt: 'Waiting room', color: [30, 200, 30] });
+  const page = await docs(PAGE).create({ locale: 'en', data: { title: 'Visit us', slug: 'visit', body: 'x', site: ids.open, coverImage: img1.id } });
+  await docs(PAGE).publish({ documentId: page.documentId, locale: 'en' });
+  const r1 = (await delivery('/pages/visit', keys.open)).body.data;
+  assert.equal(r1.coverImage.alternativeText, 'Reception desk');
+  assert.equal(r1.coverImage.hash, img1.hash);
+  assert.match(r1.coverImage.url, /^http:\/\/127\.0\.0\.1:\d+\/uploads\//);
+  const bytes = await fetch(r1.coverImage.url);
+  assert.equal(bytes.status, 200, 'image URL in the contract is fetchable');
+  assert.equal(bytes.headers.get('content-type'), 'image/png');
+
+  await docs(PAGE).update({ documentId: page.documentId, locale: 'en', data: { coverImage: img2.id } });
+  await docs(PAGE).publish({ documentId: page.documentId, locale: 'en' });
+  const r2 = (await delivery('/pages/visit', keys.open)).body.data;
+  assert.notEqual(r2.revision, r1.revision, 'changing only the image changes the revision');
+  assert.equal(r2.coverImage.hash, img2.hash);
+
+  const rb = await mgmt('POST', `/content/page/${page.documentId}/rollback`, { locale: 'en', revision: r1.revision });
+  assert.equal(rb.status, 200, JSON.stringify(rb.body));
+  const r3 = (await delivery('/pages/visit', keys.open)).body.data;
+  assert.equal(r3.coverImage.hash, img1.hash);
+  assert.equal(r3.revision, r1.revision);
 });

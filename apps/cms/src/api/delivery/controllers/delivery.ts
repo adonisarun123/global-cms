@@ -46,7 +46,7 @@ function one(uid: string, kind: 'live' | 'prev') {
     const slug = normalizeSlug(decodeURIComponent(String(ctx.params.slug ?? '')));
     const entry = await s()
       .documents(uid)
-      .findFirst({ locale, status: kind === 'live' ? 'published' : 'draft', filters: { slug, site: { documentId: site.documentId } }, populate: { seo: true } });
+      .findFirst({ locale, status: kind === 'live' ? 'published' : 'draft', filters: { slug, site: { documentId: site.documentId } }, populate: { seo: true, coverImage: true } });
     if (!entry) {
       ctx.status = 404;
       ctx.body = { error: { status: 404, name: 'NotFoundError', message: 'Not found' } };
@@ -73,7 +73,7 @@ function list(uid: string, sort: string) {
     const filters = { site: { documentId: site.documentId } };
     const docs = s().documents(uid);
     const [items, total] = await Promise.all([
-      docs.findMany({ locale, status: 'published', filters, populate: { seo: true }, sort, start: (page - 1) * pageSize, limit: pageSize }),
+      docs.findMany({ locale, status: 'published', filters, populate: { seo: true, coverImage: true }, sort, start: (page - 1) * pageSize, limit: pageSize }),
       docs.count({ locale, status: 'published', filters }),
     ]);
     cacheHeaders(ctx, false);

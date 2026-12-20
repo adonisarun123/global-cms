@@ -15,8 +15,10 @@ import { http, expectOk, assertAllowedUrl } from './http';
  * }
  * secret: the Application Password.
  *
- * Supported: title, slug, body (Markdown rendered to HTML), excerpt (posts), publish date.
- * Not supported: SEO plugin fields (Yoast/RankMath), page-builder layouts, media upload.
+ * Supported: title, slug, body (Markdown rendered to HTML), excerpt (posts), publish date,
+ * cover image (uploaded once to the media library, de-duplicated by content hash, set
+ * as the featured image with its alt text).
+ * Not supported: SEO plugin fields (Yoast/RankMath), page-builder layouts, images inside the body.
  * Platform-managed records carry an HTML marker comment so that an uncertain retry
  * can find the record it may already have created instead of duplicating it.
  */
@@ -58,6 +60,47 @@ function toWordPress(ctx: DeliveryContext) {
   return out;
 }
 
+const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif' };
+
+/**
+ * Ensure the cover image exists in the WordPress media library and return its id.
+ * Files are named after their content hash, so a retry or a republish finds the
+ * earlier upload instead of creating a duplicate.
+ */
+async function ensureMedia(ctx: DeliveryContext, headers: Record<string, string>): Promise<number> {
+  const img = ctx.snapshot?.coverImage;
+  if (!img) return 0;
+  const key = `gcms-${String(img.hash ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40)}`;
+  if (key === 'gcms-') throw new ConnectorError('Cover image has no content hash', 'permanent');
+  const found = await http(api(ctx, `/media?slug=${encodeURIComponent(key)}&context=edit`), { headers });
+  await expectOk(found, 'WordPress media lookup');
+  const list = (await found.json()) as any[];
+  let id: number | null = list[0]?.id ?? null;
+  if (!id) {
+    const src = await http(img.url, { timeoutMs: 30000 });
+    await expectOk(src, 'Downloading the cover image from the CMS');
+    const len = Number(src.headers.get('content-length') ?? 0);
+    if (len > MAX_MEDIA_BYTES) throw new ConnectorError(`Cover image is larger than ${MAX_MEDIA_BYTES} bytes`, 'permanent');
+    const bytes = new Uint8Array(await src.arrayBuffer());
+    if (bytes.byteLength > MAX_MEDIA_BYTES) throw new ConnectorError(`Cover image is larger than ${MAX_MEDIA_BYTES} bytes`, 'permanent');
+    const mime = img.mime ?? src.headers.get('content-type') ?? 'application/octet-stream';
+    const up = await http(api(ctx, '/media'), {
+      method: 'POST',
+      headers: { authorization: headers.authorization, 'content-type': mime, 'content-disposition': `attachment; filename="${key}.${EXT[mime] ?? 'bin'}"` },
+      body: bytes,
+      timeoutMs: 60000,
+    });
+    if (!up.ok) throw new ConnectorError(`WordPress media upload failed with HTTP ${up.status}: ${(await up.text()).slice(0, 200)}`, classifyStatus(up.status));
+    id = ((await up.json()) as any).id as number;
+  }
+  if (img.alternativeText != null) {
+    const alt = await http(api(ctx, `/media/${id}`), { method: 'POST', headers, body: JSON.stringify({ alt_text: img.alternativeText }) });
+    await expectOk(alt, 'WordPress media alt text');
+  }
+  return id!;
+}
+
 async function findExisting(ctx: DeliveryContext, type: string, headers: Record<string, string>) {
   if (ctx.link.externalId) {
     const res = await http(api(ctx, `/${type}/${ctx.link.externalId}?context=edit`), { headers });
@@ -93,11 +136,11 @@ export const wordpressConnector: Connector = {
       operations: ['publish', 'withdraw'],
       contentTypes: Object.keys(types),
       fields: {
-        supported: ['title', 'slug', 'body', 'excerpt', 'publishedDate'],
-        unsupported: ['seo (SEO plugin fields)', 'media', 'page-builder layouts', 'custom fields/meta'],
+        supported: ['title', 'slug', 'body', 'excerpt', 'publishedDate', 'coverImage (featured image)'],
+        unsupported: ['seo (SEO plugin fields)', 'images inside the body', 'page-builder layouts', 'custom fields/meta'],
       },
       locales: false,
-      media: false,
+      media: true,
       preview: false,
       verification: 'full',
       conflictDetection: true,
@@ -160,6 +203,7 @@ export const wordpressConnector: Connector = {
       }
     }
     const payload = toWordPress(ctx);
+    payload.featured_media = await ensureMedia(ctx, headers);
     const url = existing ? api(ctx, `/${type}/${existing.id}`) : api(ctx, `/${type}`);
     const res = await http(url, { method: 'POST', headers, body: JSON.stringify(payload), timeoutMs: 20000 });
     if (!res.ok) {

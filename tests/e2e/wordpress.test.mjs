@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { root, resetDatabase, flushRedis, startPlatform, waitFor, ENGINE } from '../acceptance/harness.mjs';
+import { root, resetDatabase, flushRedis, startPlatform, waitFor, ENGINE, uploadTestImage } from '../acceptance/harness.mjs';
 
 const envFile = path.join(root, '.wordpress.local.env');
 if (fs.existsSync(envFile)) {
@@ -99,4 +99,29 @@ test(`[${ENGINE}] publish, update, conflict detection and withdrawal against rea
   post = await (await wp(`/posts/${postId}?context=edit`)).json();
   assert.equal(post.status, 'trash');
   assert.ok([401, 403, 404, 410].includes((await fetch(`${WP_URL}/wp-json/wp/v2/posts/${postId}`)).status));
+});
+
+test(`[${ENGINE}] cover image is uploaded once to the WordPress media library and set as the featured image`, { skip }, async () => {
+  const d = P.strapi.documents('api::article.article');
+  const img = await uploadTestImage(P.strapi, { alt: 'Clinic entrance', color: [Date.now() % 255, 90, 160] });
+  const slug = `gcms-media-${Date.now()}`;
+  const a = await d.create({ locale: 'en', data: { title: 'With picture', slug, body: 'Hello', site: ids.site, coverImage: img.id } });
+  await d.publish({ documentId: a.documentId, locale: 'en' });
+  const v1 = await waitFor(async () => { const p = await latest(a.documentId); return ['verified_live', 'failed'].includes(p?.state) ? p : null; }, { timeout: 30000, label: 'wp media v1' });
+  assert.equal(v1.state, 'verified_live', v1.lastError);
+  const post = await (await wp(`/posts/${v1.externalId}?context=edit`)).json();
+  assert.ok(post.featured_media > 0, 'featured image set');
+  const media = await (await wp(`/media/${post.featured_media}?context=edit`)).json();
+  assert.equal(media.alt_text, 'Clinic entrance');
+  assert.equal(media.mime_type, 'image/png');
+
+  // Republishing with the same image reuses the uploaded file.
+  await d.update({ documentId: a.documentId, locale: 'en', data: { title: 'With picture v2' } });
+  await d.publish({ documentId: a.documentId, locale: 'en' });
+  const v2 = await waitFor(async () => { const p = await latest(a.documentId); return p?.generation === 2 && ['verified_live', 'failed'].includes(p.state) ? p : null; }, { timeout: 30000, label: 'wp media v2' });
+  assert.equal(v2.state, 'verified_live', v2.lastError);
+  const post2 = await (await wp(`/posts/${v1.externalId}?context=edit`)).json();
+  assert.equal(post2.featured_media, post.featured_media);
+  const copies = await (await wp(`/media?slug=${media.slug}&context=edit`)).json();
+  assert.equal(copies.length, 1, 'no duplicate upload');
 });

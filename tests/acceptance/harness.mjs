@@ -128,6 +128,7 @@ export async function startPlatform({ redisUrl, workerToken, extraEnv = {} }) {
   app.server.mount();
   await new Promise((resolve) => app.server.httpServer.listen(0, '127.0.0.1', resolve));
   const cmsUrl = `http://127.0.0.1:${app.server.httpServer.address().port}`;
+  process.env.GCMS_MEDIA_BASE_URL = cmsUrl;
 
   const { startWorker } = require(path.join(root, 'apps/worker/dist/index.js'));
   const logs = [];
@@ -180,4 +181,38 @@ export async function startRedisProxy(targetUrl) {
     },
     close: () => new Promise((r) => server.close(r)),
   };
+}
+
+/** Upload a small generated PNG through Strapi's upload service; returns the file row. */
+export async function uploadTestImage(strapi, { alt = 'Test image', color = [0, 128, 255] } = {}) {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const zlib = await import('node:zlib');
+  const crc = (buf) => {
+    let c, crcVal = 0xffffffff;
+    for (const b of buf) {
+      c = (crcVal ^ b) & 0xff;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      crcVal = (crcVal >>> 8) ^ c;
+    }
+    return (crcVal ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const c = Buffer.alloc(4); c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const w = 8, h = 8;
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(color, y * (w * 3 + 1) + 1 + x * 3);
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  const file = path.join(os.tmpdir(), `gcms-test-${Date.now()}-${Math.random().toString(36).slice(2)}.png`);
+  fs.writeFileSync(file, png);
+  const [row] = await strapi.plugin('upload').service('upload').upload({
+    data: { fileInfo: { alternativeText: alt, name: path.basename(file) } },
+    files: { filepath: file, originalFilename: path.basename(file), mimetype: 'image/png', size: png.length },
+  });
+  return row;
 }

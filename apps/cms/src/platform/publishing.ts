@@ -182,7 +182,7 @@ export async function syncDocument(uid: string, documentId: string, locales?: st
 
 async function syncDocumentLocale(uid: string, documentId: string, locale: string) {
   const docs = s().documents(uid);
-  const populate = { seo: true, site: { populate: { organization: true } } };
+  const populate = { seo: true, coverImage: true, site: { populate: { organization: true } } };
   const published = await docs.findOne({ documentId, locale, status: 'published', populate });
   const draft = published ? null : await docs.findOne({ documentId, locale, status: 'draft', populate: { site: true } });
   const site = published?.site ?? null;

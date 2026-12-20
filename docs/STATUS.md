@@ -57,7 +57,8 @@ same publication. All decisions now use locking reads.
 | Concurrent edit in WordPress detected; publication stops for review, edit not overwritten | Verified | same |
 | Withdrawal → WordPress trash, confirmed via the public API | Verified | same |
 | Foreign post with the same slug is never taken over | Unit-tested | `packages/connectors` tests |
-| Not supported (declared in capabilities): SEO-plugin fields, media, page builders, custom meta, multilingual WordPress | — | `wordpress.capabilities()` |
+| Cover image uploaded once to the WordPress media library (de-duplicated by content hash), set as featured image with alt text | Verified against real WordPress on both engines | `tests/e2e/wordpress.test.mjs` |
+| Not supported (declared in capabilities): SEO-plugin fields, images inside the body, page builders, custom meta, multilingual WordPress | — | `wordpress.capabilities()` |
 
 The WordPress e2e runs in CI against a disposable WordPress on both engines.
 
@@ -77,6 +78,15 @@ The WordPress e2e runs in CI against a disposable WordPress on both engines.
 | Scheduled/recurring imports, incremental (changed-since) reads, CDC | Not built (runs are triggered via API) | — |
 | Import into custom content types beyond page/article | Not built | — |
 
+## Media
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| Cover image on pages and articles; contract carries absolute URL, alt text, size, mime, content hash | Verified | `review.test.mjs` "cover images" |
+| Changing only the image changes the revision; rollback restores the earlier image | Verified | same |
+| Next.js reference site renders the image and sets Open Graph image | Built (build passes) | `examples/nextjs-site` |
+| WordPress featured image | Verified (real WordPress) | `tests/e2e/wordpress.test.mjs` |
+
 ## Review, approval and rollback
 
 | Capability | Status | Evidence |
@@ -92,7 +102,7 @@ The WordPress e2e runs in CI against a disposable WordPress on both engines.
 
 ## Remaining / not built yet
 
-- Media transfer to destinations; WordPress SEO-plugin fields; page-builder formats.
+- Images inside rich text bodies, galleries; WordPress SEO-plugin fields; page-builder formats.
 - Shared multi-tenant hosting isolation beyond per-organization admin conditions;
   the recommended baseline is one deployment/database per customer.
 - Engine migration tooling (MySQL ↔ PostgreSQL export/transform/import), full restore drills (EXT-17, EXT-18).

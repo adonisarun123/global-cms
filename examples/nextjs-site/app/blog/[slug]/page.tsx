@@ -27,6 +27,10 @@ export default async function Article({ params }: Props) {
   return (
     <article>
       <h1>{a.title}</h1>
+      {a.coverImage && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={a.coverImage.url} alt={a.coverImage.alternativeText ?? ''} width={a.coverImage.width ?? undefined} height={a.coverImage.height ?? undefined} />
+      )}
       {a.publishedDate ? <time dateTime={a.publishedDate}>{new Date(a.publishedDate).toUTCString()}</time> : null}
       <div dangerouslySetInnerHTML={{ __html: renderMarkdown(a.body) }} />
     </article>

@@ -12,6 +12,16 @@ export interface Seo {
   noIndex: boolean;
 }
 
+export interface Media {
+  url: string;
+  alternativeText: string | null;
+  width: number | null;
+  height: number | null;
+  mime: string | null;
+  hash: string | null;
+  name: string | null;
+}
+
 export interface ContentItem {
   id: string;
   type: 'page' | 'article';
@@ -23,6 +33,7 @@ export interface ContentItem {
   excerpt?: string | null;
   publishedDate?: string | null;
   seo: Seo | null;
+  coverImage: Media | null;
   publishedAt: string | null;
   updatedAt: string | null;
 }
